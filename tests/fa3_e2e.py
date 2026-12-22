@@ -328,7 +328,17 @@ def case_kvcache_lse(seed):
     assert len(r) == 4, f"expected 4-tuple, got {len(r)}"
     out, lse, out_acc, lse_acc = r
     assert out.shape == (B, 1, H, D) and lse.shape == (B, H, 1)
-    assert out_acc.numel() == 0 and lse_acc.numel() == 0
+    # num_splits == 1 -> empty accumulators; num_splits > 1 (heuristic) ->
+    # real fp32 partial sums [ns, B, H, Sq] / [ns, B, H, Sq, d_rounded]
+    if out_acc.numel() == 0:
+        assert lse_acc.numel() == 0
+    else:
+        ns = out_acc.shape[0]
+        assert ns == lse_acc.shape[0] and ns > 1
+        assert out_acc.shape == (ns, B, H, 1, out_acc.shape[-1])
+        assert lse_acc.shape == (ns, B, H, 1)
+        assert out_acc.dtype == torch.float32 and lse_acc.dtype == torch.float32
+        print(f"[INFO] kvcache split-KV accumulators: num_splits={ns}")
     # lse vs fp32 reference
     refs = []
     for b in range(B):

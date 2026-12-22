@@ -1,9 +1,10 @@
 # Copyright (c) 2023, Tri Dao.
-# Pure-Python packaging for the flash_attn_3 HPCC (Mars) adaptation layer.
+# Pure-Python packaging for the flash_attn_3 HPCC (Mars) implementation.
 #
-# The package is an API adaptation layer on top of FlashAttention-2 (hpcc
-# build); it contains no compiled extensions of its own and builds as a
-# py3-none-any wheel.
+# The package implements the FlashAttention-3 public API on top of the Mars
+# HTHPCC SDK's native HCFLASH attention library (libhcFlashAttn.so) via a
+# ctypes binding; it contains no compiled extensions of its own and builds
+# as a py3-none-any wheel.
 #
 # Version line (aligned with the reference wheel naming):
 #   3.0.0+mars<HPCC SDK version>torch<torch major.minor>
@@ -22,7 +23,7 @@ VERSION = os.environ.get("FA3_WHEEL_VERSION", f"{BASE_VERSION}+mars{HPCC_VERSION
 setup(
     name="flash_attn_3",
     version=VERSION,
-    description="FlashAttention-3 API adaptation layer for the Mars HTHPCC stack (FlashAttention-2 backend)",
+    description="FlashAttention-3 API for the Mars HTHPCC stack (native HCFLASH kernels)",
     long_description=open("README.md").read() if os.path.exists("README.md") else "",
     long_description_content_type="text/markdown",
     author="Mars HTHPCC porting effort",
@@ -33,9 +34,10 @@ setup(
         "Operating System :: Unix",
     ],
     python_requires=">=3.8",
-    # NOTE: flash_attn (FlashAttention-2, hpcc build) is a runtime requirement
-    # but is distributed out-of-band on the target stack; it is intentionally
-    # not listed here so the wheel stays installable with --no-index.
+    # NOTE: the HCFLASH kernel library (libhcFlashAttn.so, package
+    # hcflashattn) is a runtime requirement distributed out-of-band with the
+    # Mars HTHPCC SDK; it is intentionally not listed here so the wheel stays
+    # installable with --no-index.
     install_requires=[
         "torch",
         "einops",

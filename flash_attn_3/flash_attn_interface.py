@@ -1,61 +1,59 @@
 # Copyright (c) 2023, Tri Dao.
-# FlashAttention-3 public API — HPCC (Mars) adaptation layer.
+# FlashAttention-3 public API — HPCC (Mars) implementation.
 #
 # This module provides the flash_attn_3 public API surface (function
-# signatures, keyword names, return contracts, and error behavior) while
-# executing the attention math on the FlashAttention-2 HPCC kernels
-# (package `flash_attn`, version 2.6.3, hpcc native stack).
+# signatures, keyword names, return contracts, and error behavior) backed by
+# REAL native flash-attention kernels: the Mars HTHPCC SDK's HCFLASH library
+# (`libhcFlashAttn.so`, HCFLASH 2.0.0, native htcore1000/htcore1500 kernels),
+# reached through the ctypes binding in `flash_attn_3._hcflash`.
 #
-# Backend routing:
-#   * dense attention          -> flash_attn.flash_attn_func (public FA2 API)
-#   * qkv-packed attention     -> flash_attn.flash_attn_qkvpacked_func / split+flash_attn_func
-#   * varlen attention         -> flash_attn.flash_attn_varlen_func (public FA2 API)
-#   * varlen + seqused_k       -> flash_attn_2_cuda.varlen_fwd (direct; FA2 public API
-#                                 does not expose seqused_k)
-#   * kvcache / paged / rotary -> flash_attn_2_cuda.fwd_kvcache (direct; needed to
-#                                 return softmax_lse and split accumulators)
+# Backend routing (`_hcflash` -> libhcFlashAttn.so C API):
+#   * dense attention          -> mha_fwd
+#   * qkv-packed attention     -> mha_fwd (after unbind/split)
+#   * varlen attention         -> mha_varlen_fwd (incl. seqused_k)
+#   * kvcache / paged / rotary -> mha_fwd_kvcache (incl. k/v append, split-KV
+#                                 with fp32 accumulators)
+#   * backward (dense/varlen)  -> mha_bwd / mha_varlen_bwd
 #
-# Semantics aligned with the reference FA3 stack (verified on Mars GPU):
+# Semantics (verified on Mars GPU / htcore1000):
 #   * tensor layout [B, S, H, D] (NOT [B, H, S, D]); MQA/GQA supported
 #   * causal mask aligned to the bottom-right corner of the attention matrix
 #   * softmax_scale default: (headdim_q + headdim_qv) ** -0.5
 #   * return_attn_probs=True -> (out, softmax_lse); softmax_lse is [B, H, S]
 #     for dense and [H, total_q] for varlen
 #   * with_kvcache return_softmax_lse=True -> (out, softmax_lse, out_accum,
-#     softmax_lse_accum) 4-tuple; the FA2 backend combines KV splits inside
-#     the kernel, so the accumulator entries are empty tensors
+#     softmax_lse_accum) 4-tuple; with num_splits > 1 the accumulators hold
+#     the real per-split partial sums (fp32)
+#   * kvcache k/v append: k/v are written into the cache in place at
+#     cache_seqlens and attended over (documented semantics; the reference
+#     build on this platform ignores k/v — see AGENTS.md)
+#   * softcap: tanh-cap semantics tanh(qk*scale/softcap)*softcap (the HCFLASH
+#     kernel path implements this correctly; the reference wheel's softcap
+#     output is broken on this platform)
 #   * fp8 inputs (float8_e4m3fn / float8_e5m2) raise
 #     RuntimeError("only htcore1600 series support fp8 attention") — the
-#     FA2 backend has no fp8 kernels on any architecture; descale tensors
-#     passed together with fp16/bf16 inputs are accepted and ignored
+#     HCFLASH kernel path supports fp16/bf16 only; descale tensors passed
+#     together with fp16/bf16 inputs are accepted and ignored
 #   * qv is accepted for signature compatibility; head_size_v != 512 raises
 #     RuntimeError("q_v is only supported for head_size_v == 512");
-#     head_size_v == 512 raises NotImplementedError (FA2 backend gap)
-#   * backward pass, flash_attn_combine and get_scheduler_metadata raise
-#     NotImplementedError, matching the reference stack's forward-only build
-#   * attention_chunk / num_splits / pack_gqa / sm_margin / scheduler_metadata
-#     are FA3 scheduling surface: accepted for signature compatibility and
-#     ignored by the FA2 backend (they do not change the mathematical
-#     result); with_kvcache num_splits is honored natively by the FA2 kernel
+#     head_size_v == 512 raises NotImplementedError (no qv kernel in HCFLASH)
+#   * backward is SUPPORTED (mha_bwd/mha_varlen_bwd) — a superset of the
+#     reference build's forward-only behavior on this platform; varlen
+#     backward with seqused_k raises NotImplementedError (no C API support)
+#   * flash_attn_combine and get_scheduler_metadata raise NotImplementedError
+#     (not present in the HCFLASH C API)
+#   * attention_chunk / pack_gqa / sm_margin / scheduler_metadata /
+#     num_splits (dense/varlen) are FA3 scheduling surface: accepted for
+#     signature compatibility and ignored (they do not change the
+#     mathematical result); with_kvcache num_splits is honored (1..128, 0 =
+#     heuristic via the library's compute_num_splits)
 
 from typing import Optional, Union, Tuple
 
 import torch
 import torch.nn as nn
 
-try:
-    import flash_attn  # noqa: F401  (FA2 package must be importable)
-except ImportError as _e:  # pragma: no cover
-    raise ImportError(
-        "flash_attn_3 is an API adaptation layer on top of FlashAttention-2 "
-        "and requires the flash_attn package (2.6.3, hpcc build) to be "
-        "installed in the same environment."
-    ) from _e
-
-from flash_attn import flash_attn_func as _fa2_flash_attn_func
-from flash_attn import flash_attn_varlen_func as _fa2_flash_attn_varlen_func
-
-import flash_attn_2_cuda as flash_attn_2_cuda
+from . import _hcflash
 
 _FP8_DTYPES = (torch.float8_e4m3fn, torch.float8_e5m2)
 
@@ -83,8 +81,9 @@ def round_up_headdim(head_size: int) -> int:
 
 
 def _check_fp8_gate(*tensors):
-    """fp8 attention requires the htcore1600 series; the FA2 backend has no
-    fp8 kernels. Mirror the reference stack's error on unsupported builds."""
+    """fp8 attention requires the htcore1600 series; the HCFLASH kernel path
+    supports fp16/bf16 only. Mirror the reference stack's error on
+    unsupported builds."""
     for t in tensors:
         if t is not None and t.dtype in _FP8_DTYPES:
             raise RuntimeError("only htcore1600 series support fp8 attention")
@@ -96,8 +95,8 @@ def _check_qv(qv):
     if qv.shape[-1] != 512:
         raise RuntimeError("q_v is only supported for head_size_v == 512")
     raise NotImplementedError(
-        "qv (head_size_v == 512) is not supported by the FA2 backend; "
-        "the FlashAttention-2 kernels do not implement a separate value-query projection."
+        "qv (head_size_v == 512) is not supported by the HCFLASH backend; "
+        "the flash-attention kernels do not implement a separate value-query projection."
     )
 
 
@@ -141,17 +140,23 @@ def _flash_attn_forward(
     _check_qv(qv)
     if out_ is not None:
         raise NotImplementedError(
-            "preallocated out_ is not supported by the FA2 backend."
+            "preallocated out_ is not supported by the HCFLASH backend."
         )
     if seqused_q is not None:
         raise NotImplementedError(
-            "seqused_q is not supported by the FA2 backend; pack q with exact "
-            "lengths via cu_seqlens_q instead."
+            "seqused_q is not supported by the HCFLASH backend; pack q with "
+            "exact lengths via cu_seqlens_q instead."
         )
     if cu_seqlens_k_new is not None or seqlens_rotary is not None:
         raise NotImplementedError(
             "the varlen-decode surface (cu_seqlens_k_new / seqlens_rotary) is "
-            "not supported by the FA2 backend."
+            "not supported by the HCFLASH backend."
+        )
+    if leftpad_k is not None:
+        raise NotImplementedError(
+            "leftpad_k (cache_leftpad) is not supported by the HCFLASH "
+            "backend: the C API never reads the extend-parameter leftpad "
+            "into the kernel params, so it would be silently ignored."
         )
 
     q, k, k_new, v_new = [maybe_contiguous(x) for x in (q, k, k_new, v_new)]
@@ -160,9 +165,7 @@ def _flash_attn_forward(
         maybe_contiguous(x) for x in (cu_seqlens_q, cu_seqlens_k, cu_seqlens_k_new)
     ]
     seqused_q, seqused_k = [maybe_contiguous(x) for x in (seqused_q, seqused_k)]
-    page_table, kv_batch_idx, leftpad_k = [
-        maybe_contiguous(x) for x in (page_table, kv_batch_idx, leftpad_k)
-    ]
+    page_table, kv_batch_idx = [maybe_contiguous(x) for x in (page_table, kv_batch_idx)]
     rotary_cos, rotary_sin = [maybe_contiguous(x) for x in (rotary_cos, rotary_sin)]
 
     window_size = (window_size_left, window_size_right)
@@ -176,63 +179,23 @@ def _flash_attn_forward(
 
     if cu_seqlens_q is not None:
         # ------------------------- varlen path -------------------------
-        if seqused_k is None:
-            out, softmax_lse, *_ = _fa2_flash_attn_varlen_func(
-                q,
-                k,
-                v,
-                cu_seqlens_q,
-                cu_seqlens_k,
-                max_seqlen_q,
-                max_seqlen_k,
-                0.0,  # dropout_p (FA3 API has no dropout)
-                softmax_scale,
-                causal,
-                window_size,
-                softcap=softcap,
-                return_attn_probs=True,
-            )[:2]
-        else:
-            # FA2 public varlen API does not expose seqused_k; call the C++
-            # entry directly with the same argument layout FA2's own wrapper uses.
-            results = flash_attn_2_cuda.varlen_fwd(
-                q,
-                k,
-                v,
-                None,  # out
-                cu_seqlens_q,
-                cu_seqlens_k,
-                seqused_k,
-                leftpad_k,
-                None,  # block_table
-                None,  # alibi_slopes
-                max_seqlen_q,
-                max_seqlen_k,
-                0.0,  # dropout_p
-                softmax_scale,
-                False,  # zero_tensors
-                causal,
-                window_size_left,
-                window_size_right,
-                softcap,
-                False,  # return_softmax
-                None,  # gen
-                None,  # s_aux
-                False,  # return_max_logit
-            )
-            out, softmax_lse = results[0], results[5]
+        out, softmax_lse = _hcflash.hc_varlen_fwd(
+            q,
+            k,
+            v,
+            cu_seqlens_q,
+            cu_seqlens_k,
+            seqused_k,
+            max_seqlen_q,
+            max_seqlen_k,
+            softmax_scale,
+            causal=causal,
+            window_size=window_size,
+            softcap=softcap,
+        )
     elif is_kvcache:
         # ------------------------- kvcache path ------------------------
-        # Direct C++ call (same argument layout as FA2's own wrapper) so we
-        # can return softmax_lse; FA2 combines KV splits inside the kernel.
-        #
-        # NOTE: the FA2 split-KV kernel (flash_fwd_splitkv_kernel) traps on
-        # htcore1000 (ATU address translation fault) for any num_splits > 1,
-        # including the num_splits=0 heuristic when it picks a split count.
-        # Splitting is a pure performance optimization (mathematically
-        # identical), so we force num_splits=1 here; the returned out/lse are
-        # unaffected, only decode parallelism is lost.
-        results = flash_attn_2_cuda.fwd_kvcache(
+        out, softmax_lse, out_accum, softmax_lse_accum = _hcflash.hc_fwd_kvcache(
             q,
             k,
             v,
@@ -242,36 +205,29 @@ def _flash_attn_forward(
             rotary_cos,
             rotary_sin,
             kv_batch_idx,  # cache_batch_idx
-            leftpad_k,  # cache_leftpad
             page_table,  # block_table
-            None,  # alibi_slopes
-            None,  # out
             softmax_scale,
-            causal,
-            window_size_left,
-            window_size_right,
-            softcap,
-            rotary_interleaved,
-            1,  # num_splits forced (split-KV kernel unavailable on htcore1000)
-            None,  # s_aux
+            causal=causal,
+            window_size=window_size,
+            softcap=softcap,
+            rotary_interleaved=rotary_interleaved,
+            num_splits=num_splits,
         )
-        out, softmax_lse = results
+        return out, softmax_lse, out_accum, softmax_lse_accum
     else:
         # ------------------------- dense path --------------------------
-        out, softmax_lse, *_ = _fa2_flash_attn_func(
+        out, softmax_lse = _hcflash.hc_fwd(
             q,
             k,
             v,
-            0.0,  # dropout_p (FA3 API has no dropout)
             softmax_scale,
-            causal,
-            window_size,
+            causal=causal,
+            window_size=window_size,
             softcap=softcap,
-            return_attn_probs=True,
-        )[:2]
+        )
 
     if out is None:
-        raise RuntimeError("flash_attn_3 (FA2 backend) produced no output")
+        raise RuntimeError("flash_attn_3 (HCFLASH backend) produced no output")
 
     out_accum = torch.tensor([], device=out.device)
     softmax_lse_accum = torch.tensor([], device=out.device)
@@ -292,9 +248,6 @@ def _flash_attn_backward(
     seqused_k: Optional[torch.Tensor] = None,
     max_seqlen_q: Optional[int] = None,
     max_seqlen_k: Optional[int] = None,
-    dq: Optional[torch.Tensor] = None,
-    dk: Optional[torch.Tensor] = None,
-    dv: Optional[torch.Tensor] = None,
     softmax_scale: Optional[float] = None,
     is_causal: bool = False,
     window_size_left: int = -1,
@@ -302,11 +255,50 @@ def _flash_attn_backward(
     softcap: float = 0.0,
     deterministic: bool = False,
     sm_margin: int = 0,
-) -> torch.Tensor:
-    # C++ backward kernel not yet implemented for this HPCC backend
-    raise NotImplementedError(
-        "flash_attn_3 backward pass is not yet implemented for the HPCC backend. "
-        "Only forward pass is currently supported."
+) -> Tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Backward via the HCFLASH C API (mha_bwd / mha_varlen_bwd).
+
+    Returns (dq, dk, dv) with the original (unpadded) head dimension.
+    """
+    if seqused_q is not None:
+        raise NotImplementedError(
+            "seqused_q is not supported by the HCFLASH backend."
+        )
+    if cu_seqlens_q is not None:
+        if seqused_k is not None:
+            raise NotImplementedError(
+                "varlen backward with seqused_k is not supported by the "
+                "HCFLASH backend (mha_varlen_bwd has no seqused_k parameter)."
+            )
+        return _hcflash.hc_varlen_bwd(
+            dout,
+            q,
+            k,
+            v,
+            out,
+            softmax_lse,
+            cu_seqlens_q,
+            cu_seqlens_k,
+            max_seqlen_q,
+            max_seqlen_k,
+            softmax_scale,
+            causal=is_causal,
+            window_size=(window_size_left, window_size_right),
+            softcap=softcap,
+            deterministic=deterministic,
+        )
+    return _hcflash.hc_bwd(
+        dout,
+        q,
+        k,
+        v,
+        out,
+        softmax_lse,
+        softmax_scale,
+        causal=is_causal,
+        window_size=(window_size_left, window_size_right),
+        softcap=softcap,
+        deterministic=deterministic,
     )
 
 
@@ -324,8 +316,7 @@ def setup_context(ctx, inputs, output):
 
 def _backward(ctx, dout, *grads):
     q, k, v, out, softmax_lse = ctx.saved_tensors
-    dq, dk, dv = torch.empty_like(q), torch.empty_like(k), torch.empty_like(v)
-    _flash_attn_backward(
+    dq, dk, dv = _flash_attn_backward(
         dout,
         q,
         k,
@@ -335,9 +326,6 @@ def _backward(ctx, dout, *grads):
         None, None,  # cu_seqlens_q, cu_seqlens_k,
         None, None,  # seqused_q, seqused_k,
         None, None,  # max_seqlen_q, max_seqlen_k,
-        dq,
-        dk,
-        dv,
         ctx.softmax_scale,
         ctx.causal,
         ctx.window_size[0],
@@ -351,7 +339,7 @@ def _backward(ctx, dout, *grads):
 
 class _FlashAttnFuncMixin:
 
-    _supports_fwd_only = True  # subclasses can override if backward is available
+    _supports_fwd_only = False  # HCFLASH backend provides backward
 
     @staticmethod
     def forward(
@@ -411,8 +399,7 @@ class _FlashAttnFuncMixin:
     def backward(ctx, dout, *args):
         q, k, v, out, softmax_lse = ctx.saved_tensors
         assert ctx.attention_chunk == 0, "FA3 backward does not support attention_chunk"
-        dq, dk, dv = torch.empty_like(q), torch.empty_like(k), torch.empty_like(v)
-        _flash_attn_backward(
+        dq, dk, dv = _flash_attn_backward(
             dout,
             q,
             k,
@@ -422,9 +409,6 @@ class _FlashAttnFuncMixin:
             None, None,  # cu_seqlens_q, cu_seqlens_k,
             None, None,  # seqused_q, seqused_k,
             None, None,  # max_seqlen_q, max_seqlen_k,
-            dq,
-            dk,
-            dv,
             ctx.softmax_scale,
             ctx.causal,
             ctx.window_size[0],
@@ -433,9 +417,6 @@ class _FlashAttnFuncMixin:
             ctx.deterministic,
             ctx.sm_margin,
         )
-        dq = dq[..., : q.shape[-1]]
-        dk = dk[..., : k.shape[-1]]
-        dv = dv[..., : v.shape[-1]]
         return dq, dk, dv, None, None, None, None, None, None, None, None, None, None, None, None, None, None
 
 
@@ -504,17 +485,7 @@ class FlashAttnQKVPackedFunc(torch.autograd.Function):
     def backward(ctx, dout, *args):
         q, k, v, out, softmax_lse = ctx.saved_tensors
         assert ctx.attention_chunk == 0, "FA3 backward does not support attention_chunk"
-        if ctx.ndim == 5:
-            qkv_shape = q.shape[:-2] + (3, *q.shape[-2:])
-            dqkv = torch.empty(qkv_shape, dtype=q.dtype, device=q.device)
-            dq, dk, dv = dqkv.unbind(dim=-3)
-        else:
-            num_heads_q = q.shape[2]
-            num_heads_k = k.shape[2]
-            qkv_shape = q.shape[:-2] + (num_heads_q + num_heads_k * 2, *q.shape[-1:])
-            dqkv = torch.empty(qkv_shape, dtype=q.dtype, device=q.device)
-            dq, dk, dv = dqkv.split([num_heads_q, num_heads_k, num_heads_k], dim=-2)
-        _flash_attn_backward(
+        dq, dk, dv = _flash_attn_backward(
             dout,
             q,
             k,
@@ -524,9 +495,6 @@ class FlashAttnQKVPackedFunc(torch.autograd.Function):
             None, None,  # cu_seqlens_q, cu_seqlens_k,
             None, None,  # seqused_q, seqused_k,
             None, None,  # max_seqlen_q, max_seqlen_k,
-            dq,
-            dk,
-            dv,
             ctx.softmax_scale,
             ctx.causal,
             ctx.window_size[0],
@@ -535,6 +503,17 @@ class FlashAttnQKVPackedFunc(torch.autograd.Function):
             ctx.deterministic,
             ctx.sm_margin,
         )
+        if ctx.ndim == 5:
+            qkv_shape = q.shape[:-2] + (3, *q.shape[-2:])
+            dqkv = torch.empty(qkv_shape, dtype=dq.dtype, device=dq.device)
+            dqkv.unbind(dim=-3)[0].copy_(dq)
+            dqkv.unbind(dim=-3)[1].copy_(dk)
+            dqkv.unbind(dim=-3)[2].copy_(dv)
+        else:
+            num_heads_q = q.shape[2]
+            num_heads_k = k.shape[2]
+            qkv_shape = q.shape[:-2] + (num_heads_q + num_heads_k * 2, *q.shape[-2:])
+            dqkv = torch.cat([dq, dk, dv], dim=-2)
         dqkv = dqkv[..., : dout.shape[-1]]
         return dqkv, None, None, None, None, None, None, None, None, None, None, None, None
 
@@ -616,8 +595,7 @@ class FlashAttnVarlenFunc(torch.autograd.Function):
     def backward(ctx, dout, *args):
         q, k, v, out, softmax_lse, cu_seqlens_q, cu_seqlens_k, seqused_q, seqused_k = ctx.saved_tensors
         assert ctx.attention_chunk == 0, "FA3 backward does not support attention_chunk"
-        dq, dk, dv = torch.empty_like(q), torch.empty_like(k), torch.empty_like(v)
-        _flash_attn_backward(
+        dq, dk, dv = _flash_attn_backward(
             dout,
             q,
             k,
@@ -630,9 +608,6 @@ class FlashAttnVarlenFunc(torch.autograd.Function):
             seqused_k,
             ctx.max_seqlen_q,
             ctx.max_seqlen_k,
-            dq,
-            dk,
-            dv,
             ctx.softmax_scale,
             ctx.causal,
             ctx.window_size[0],
@@ -641,9 +616,6 @@ class FlashAttnVarlenFunc(torch.autograd.Function):
             ctx.deterministic,
             ctx.sm_margin,
         )
-        dq = dq[..., : q.shape[-1]]
-        dk = dk[..., : k.shape[-1]]
-        dv = dv[..., : v.shape[-1]]
         return dq, dk, dv, None, None, None, None, None, None, None, None, None, None, None, None, None, None, None, None, None, None, None, None, None
 
 
@@ -726,7 +698,7 @@ def flash_attn_func(
     Arguments:
         q: (batch_size, seqlen, nheads, headdim)
         k: (batch_size, seqlen, nheads_k, headdim)
-        v: (batch_size, seqlen, nheads_k, headdim)
+        v: (batch_size, seqlen, nheads_k, headdim_v)
         softmax_scale: float. The scaling of QK^T before applying softmax.
             Default to 1 / sqrt(headdim).
         causal: bool. Whether to apply causal mask (e.g., for auto-regressive modeling).
@@ -794,7 +766,7 @@ def flash_attn_varlen_func(
         max_seqlen_k: int. Maximum key sequence length in the batch.
         seqused_k: (batch_size,), dtype torch.int32. Actual (unpadded) key lengths,
             for k buffers allocated longer than needed. (seqused_q is not supported
-            by the FA2 backend.)
+            by the HCFLASH backend.)
         return_attn_probs: bool. Whether to return the attention probabilities.
     Return:
         out: (total_q, nheads, headdim).
@@ -902,15 +874,25 @@ def flash_attn_with_kvcache(
         out: (batch_size, seqlen, nheads, headdim).
         softmax_lse [optional, if return_softmax_lse=True]: (batch_size, nheads, seqlen).
         With return_softmax_lse=True the return is a 4-tuple
-        (out, softmax_lse, out_accum, softmax_lse_accum); the FA2 backend combines
-        KV splits inside the kernel, so the accumulator entries are empty tensors.
+        (out, softmax_lse, out_accum, softmax_lse_accum); with num_splits > 1 the
+        accumulators hold the real per-split fp32 partial sums.
     """
     assert k_cache.stride(-1) == 1, "k_cache must have contiguous last dimension"
     assert v_cache.stride(-1) == 1, "v_cache must have contiguous last dimension"
     if cu_seqlens_q is not None or cu_seqlens_k_new is not None or rotary_seqlens is not None:
         raise NotImplementedError(
             "the varlen-decode surface (cu_seqlens_q / cu_seqlens_k_new / rotary_seqlens) "
-            "is not supported by the FA2 backend."
+            "is not supported by the HCFLASH backend."
+        )
+    if cache_leftpad is not None:
+        raise NotImplementedError(
+            "cache_leftpad is not supported by the HCFLASH backend: the C API "
+            "never reads the extend-parameter leftpad into the kernel params, "
+            "so it would be silently ignored."
+        )
+    if (rotary_cos is not None or rotary_sin is not None) and (k is None or v is None):
+        raise RuntimeError(
+            "If rotary cos/sin are provided, new key / value to be appended to KV cache must also be provided"
         )
     if softmax_scale is None:
         softmax_scale = (q.shape[-1] + (qv.shape[-1] if qv is not None else 0)) ** (-0.5)
