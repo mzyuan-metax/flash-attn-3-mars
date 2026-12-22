@@ -13,7 +13,7 @@
   **之上**构建我们自己的实现层。
 - **形态**：纯 Python 包（无自有编译扩展），`py3-none-any` wheel；
   版本线 `3.0.0+mars<SDK 版本>torch<torch 版本>`（对齐厂商 wheel 命名）。
-- **目标栈**：Mars HTHPCC（hpcc），GPU 架构 htcore1000（Mars X201）。
+- **目标栈**：Mars HTHPCC（hpcc），GPU 架构 htcore1000（Mars GPU）。
 - **forward-only**：反向传播、`flash_attn_combine`、`get_scheduler_metadata`
   抛 `NotImplementedError`——与厂商版在此平台的 forward-only 行为一致。
 
@@ -139,12 +139,12 @@ export LD_LIBRARY_PATH=/opt/hpcc/ompi/lib:/opt/hpcc/lib64:/opt/hpcc/lib
 CUDA_VISIBLE_DEVICES=0 ~/venv-fa3-port/bin/python -c "import flash_attn_3"
 ```
 
-## 4. 真卡验证数据（Mars X201 / htcore1000，2026-12-18）
+## 4. 真卡验证数据（Mars GPU / htcore1000，2026-12-18）
 
 测试脚本：`tests/fa3_e2e.py`（32 项，vs fp32 精确参考：einsum 精确 softmax、
 底右 causal、GQA 头展开）+ `tests/fa3_error_parity.py`（报错契约）。
 同一脚本在**本包 venv** 与**厂商参照 venv** 双跑；本包跑 `--dump`，厂商跑
-`--compare` 得直接输出对比。GPU：X201#0，fp32 参考在 CPU/GPU 上浮点精确域。
+`--compare` 得直接输出对比。GPU：Mars GPU #0，fp32 参考在 CPU/GPU 上浮点精确域。
 
 ### 4.1 本包 vs fp32 参考（32/32 PASS）
 
@@ -205,6 +205,15 @@ softcap（输出与任何合理 softcap 语义偏差 ~3.8，absmax 4.17 vs 正�
 值无关——判定该构建 softcap 路径损坏；本包 softcap 对齐文档 tanh-cap 语义）、
 kvcache k/v append、rotary append（厂商忽略 k/v）。
 
+### 4.9 性能基准（2026-12-22，全网格）
+
+全网格（head_dim 64/128、hidden 2048、seqlen 512–16384、causal 开/关、fp16/bf16）实测，
+与 fp32 SDPA 对拍正确性。结果与对照见 **`docs/PERFORMANCE.md`**。要点：
+- 本包吞吐 = FA2（路由同一 kernel）：d=128 non-causal 峰值 **102.2 TFLOPS**，d=64 峰值 93.8。
+- 正确性 `max|diff|` ≤ 0.011（fp16/bf16 精度级）。
+- 厂商 FA3 原生 kernel d=128 non-causal 达 **136 TFLOPS**（本包 1.33×）——差距源于厂商有真实
+  FA3 kernel，本包跑在 FA2 kernel 上。
+
 ## 5. API 对齐 / 缺口清单
 
 ### 5.1 完整对齐（真卡双验证）
@@ -253,7 +262,9 @@ kvcache k/v append、rotary append（厂商忽略 k/v）。
    并行度低于厂商版；数值不受影响。
 3. fp8 全架构不支持（FA2 无 fp8 kernel）。
 4. qv / seqused_q / with_kvcache varlen-decode 面不支持（§5.2）。
-5. 性能未基准：本包目标是 API/行为契约对齐与正确性；吞吐/延迟对比未开展。
+5. 性能上限 = FA2：本包为纯 Python 适配层、路由到 FA2 kernel，自身无 kernel，吞吐上限即 FA2
+   （d=128 non-causal 峰值约 102 TFLOPS）；全网格实测与厂商 FA3 对照见 `docs/PERFORMANCE.md`。
+   要突破 FA2 上限需接入真实 FA3 kernel（厂商 HCFLASH C API 或原生重写），已单独立项。
 
 ## 7. 目录结构
 

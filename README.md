@@ -35,7 +35,8 @@ flash_attn_3 是 FlashAttention-3 公共 API 在 Mars HTHPCC（hpcc）栈上的�
   不支持（显式 NotImplementedError）
 - kvcache 无 split-KV 并行（FA2 split-KV kernel 在本栈硬件上触发 trap，强制
   num_splits=1；out/lse 数值不受影响，仅长 cache 解码并行度降低）
-- 性能未基准：本包目标是 API/行为契约对齐与正确性
+- 性能上限 = FA2：本包为纯 Python API 适配层、路由到 FlashAttention-2 kernel（自身无 kernel），
+  吞吐上限即 FA2；全网格实测与厂商 FA3 对照见 [docs/PERFORMANCE.md](docs/PERFORMANCE.md)
 - 继承 FA2 基础边界：head dim 支持范围与 FA2 实例化档位一致；不支持 fp32 注意力
 
 **分支与版本特性**：

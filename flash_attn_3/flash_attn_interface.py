@@ -15,7 +15,7 @@
 #   * kvcache / paged / rotary -> flash_attn_2_cuda.fwd_kvcache (direct; needed to
 #                                 return softmax_lse and split accumulators)
 #
-# Semantics aligned with the reference FA3 stack (verified on Mars X201):
+# Semantics aligned with the reference FA3 stack (verified on Mars GPU):
 #   * tensor layout [B, S, H, D] (NOT [B, H, S, D]); MQA/GQA supported
 #   * causal mask aligned to the bottom-right corner of the attention matrix
 #   * softmax_scale default: (headdim_q + headdim_qv) ** -0.5
