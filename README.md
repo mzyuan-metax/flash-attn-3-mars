@@ -71,14 +71,23 @@
 > 命令行参数 / 服务 API / Web 界面：不适用（纯 Python 算子库，无对应形态）。
 > 不支持项与原因（硬件门控/编译器缺口/上游未实现/有意裁剪）见各清单文件。
 
-**性能概要**（Mars GPU 真机，fp16，hidden=2048；全网格数据见
-[mars/reports/PERFORMANCE.md](mars/reports/PERFORMANCE.md) 与
-[mars/reports/VERSIONS_PERFORMANCE.md](mars/reports/VERSIONS_PERFORMANCE.md)）：
-d=128 峰值 **145.2 TFLOPS**（non-causal）/ **146.2**（causal），d=64 峰值 116.4；
-较 FA2（~102）约 1.42×。图表：
-[前向速度 vs 序列长度](mars/reports/charts/attn_forward_vs_seqlen.svg) ·
-[跨实现峰值对比](mars/reports/charts/attn_peak_comparison.svg) ·
+**性能概要**（Mars GPU 真机，fp16，hidden=2048）：
+
+**总图（跨实现峰值对比）**——所有实现的峰值 TFLOPS 一张图看清：
+
+![attn_peak_comparison](mars/reports/charts/attn_peak_comparison.svg)
+
+1. **本包峰值**：d=128 non-causal **145.2 TFLOPS**、causal **146.2**；d=64 峰值 116.4
+2. **较 FlashAttention-2（~102 TFLOPS）约 1.42×**
+3. **较厂商 FA3 二进制（136.0 TFLOPS）约 1.07×**，causal d=128 差距最大（146.2 vs 116.1）
+4. **旧版 v3.0.0（FA2 路由）仅 102.2 TFLOPS** → 接入 HCFLASH 原生内核后 **+42%**（v3.0.0-hcflash/v3.1.0）
+5. **正确性**：e2e 32/32、反向 32/32、combine 对拍 maxdiff 0.0
+
+全网格数据：[mars/reports/PERFORMANCE.md](mars/reports/PERFORMANCE.md) ·
+[mars/reports/VERSIONS_PERFORMANCE.md](mars/reports/VERSIONS_PERFORMANCE.md)。
+更多图表：[前向速度 vs 序列长度](mars/reports/charts/attn_forward_vs_seqlen.svg) ·
 [FA3 版本对比](mars/reports/charts/fa3_versions_comparison.svg)。
+
 FA4：上游 CuTeDSL 实现仅面向 Hopper/Blackwell，Mars GPU 无可运行形态；**但 Mars 已在
 `mars-hctlass-dsl` 的 `fa4/` 子包中给出 FA4 公共 API 的独立 Mars kernel 实现**
 （`flash_attn_4_mars`，hctlass/cute + htcc，真卡 47/47 PASS，最佳 7.79 TFLOPS），
