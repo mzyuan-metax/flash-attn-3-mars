@@ -9,8 +9,7 @@ flash_attn_3 是 FlashAttention-3 公共 API 在 Mars HTHPCC（hpcc）栈上的�
 服务 FA3 公共 API。保持上游签名与行为契约，并已在真实 Mars GPU 上完成功能验证。
 
 > 上游源：[Dao-AILab/flash-attention](https://github.com/Dao-AILab/flash-attention)（FlashAttention-3 API 设计，BSD-3-Clause）。
-> **Mars 版本**：`flash-attn-33.1.0-hpcc3.10.2.6`——
-> 本仓发布版本标识；其余版本线信息见 tags 与 [AGENTS.md](AGENTS.md)。
+> **版本线**：`3.1.0`（见 tags 与 [AGENTS.md](AGENTS.md)）；SDK 版本口径在 AGENTS.md。
 
 ## 特性
 

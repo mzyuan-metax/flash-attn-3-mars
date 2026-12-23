@@ -25,7 +25,7 @@
 
 ```
 flash_attn_3/                      ← 本包（纯 Python）
-  __init__.py                      ← __version__="3.0.0" + re-export 6 函数
+  __init__.py                      ← __version__="3.1.0" + re-export 6 函数
   flash_attn_interface.py          ← 公共函数 + autograd Function + 路由 + 门控
   _hcflash.py                      ← HCFLASH C API ctypes 绑定（库加载/Tensor 封装/
                                        状态检查/lse 布局转换/head-dim padding/GQA reduce）
