@@ -1,0 +1,10 @@
+# flash-attn-3-mars 运行时依赖（Python ≥ 3.8）
+# 真机验证基线：torch 2.13.1（Mars HTHPCC 构建，HTHPCC SDK 3.10.2.6）。
+# torch 为 Mars HTHPCC 栈构建（torch.cuda 映射 hc_runtime），PyPI 版本不可直接替代。
+torch>=2.13
+einops>=0.7
+packaging
+ninja
+
+# 说明：HCFLASH 内核库（libhcFlashAttn.so，hcflashattn 包）为 HTHPCC SDK 组件，
+# 随 SDK 安装（/opt/hpcc），不经 PyPI 分发，故不在此列出（wheel 保持 --no-index 可装）。

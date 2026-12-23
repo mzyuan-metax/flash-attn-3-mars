@@ -185,10 +185,12 @@ einsum 精确 softmax、底右 causal、GQA 头展开、tanh-cap softcap）：
 HCFLASH 原生 kernel 全网格（head_dim 64/128、hidden 2048、seqlen 512–16384、causal 开/关、
 fp16/bf16）实测：**d=128 non-causal 峰值 145.2 TFLOPS**（fp16，s=16384）、causal 145.3；
 d=64 峰值 116.4。较 FA2（~102）**1.42×**、较厂商 FA3 二进制（136.0）**1.07×**。
-完整表格与对照见 `docs/PERFORMANCE.md`；三版本（v3.0.0/v3.0.0-hcflash/v3.1.0）对照见
-`mars/reports/VERSIONS_PERFORMANCE.md`；跨实现对比与 FA2 2.8.3 A/B 见 flash-attention-mars 仓
-`docs/CROSS_IMPL_ATTENTION_BENCH_MARS.md`；FA4 独立实现与 Rust 分析见
-`mars/reports/FA4_STANDALONE_AND_RUST_ANALYSIS.md`。
+完整表格与对照见 `mars/reports/PERFORMANCE.md`；三版本（v3.0.0/v3.0.0-hcflash/v3.1.0）对照见
+`mars/reports/VERSIONS_PERFORMANCE.md`；跨实现对比与 FA2 2.8.3 A/B 见
+`mars/reports/CROSS_IMPL_ATTENTION_BENCH_MARS.md`；FA4 独立实现与 Rust 分析见
+`mars/reports/FA4_STANDALONE_AND_RUST_ANALYSIS.md`；分析图表（SVG）见
+`mars/reports/charts/`（attn_forward_vs_seqlen / attn_peak_comparison /
+fa3_versions_comparison）。
 
 ## 5. API 对齐 / 缺口清单
 
@@ -264,8 +266,13 @@ flash-attn3-mars/
   tests/fa3_backward.py             # 反向梯度矩阵（vs fp32 autograd）
   tests/fa3_error_parity.py         # 报错契约捕获（双 venv 比对）
   setup.py                          # 纯 Python wheel（版本线可 env 覆盖）
-  mars/                             # 测试报告（reports/）与测试
+  mars/                             # 移植新增统一目录（PROMPT.md / requirements.txt /
+                                    #   reports/（含 charts/ 与五类覆盖清单）/ tests/ / scripts/）
   README.md / LICENSE / AGENTS.md
 ```
+
+> `mars/tests/` 为根目录 `tests/` 的同源副本（可复现入口）；两处同步维护。
+> 测试覆盖明细（函数 API 5/6、算子 20/27）见 `mars/reports/api-coverage.md` /
+> `ops-coverage.md`；README「功能」节摘要与之一致。
 
 无 CI 配置、无构建脚本依赖（纯 Python wheel，任何能跑 pip 的环境可构建）。
