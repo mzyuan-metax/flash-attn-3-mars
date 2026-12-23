@@ -7,7 +7,7 @@
 # as a py3-none-any wheel.
 #
 # Version line (aligned with the reference wheel naming):
-#   3.0.0+mars<HPCC SDK version>torch<torch major.minor>
+#   3.1.0+mars<HPCC SDK version>torch<torch major.minor>
 # Override the whole version string with FA3_WHEEL_VERSION, or the suffix
 # components with MARS_HPCC_VERSION / FA3_TORCH_VERSION.
 
@@ -15,7 +15,7 @@ import os
 
 from setuptools import setup
 
-BASE_VERSION = "3.0.0"
+BASE_VERSION = "3.1.0"
 HPCC_VERSION = os.environ.get("MARS_HPCC_VERSION", "3.10.2.6")
 TORCH_VERSION = os.environ.get("FA3_TORCH_VERSION", "2.13")
 VERSION = os.environ.get("FA3_WHEEL_VERSION", f"{BASE_VERSION}+mars{HPCC_VERSION}torch{TORCH_VERSION}")

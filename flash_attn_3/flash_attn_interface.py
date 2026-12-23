@@ -941,7 +941,30 @@ def flash_attn_with_kvcache(
 
 
 def flash_attn_combine(out_partial, lse_partial, out=None, out_dtype=None):
-    raise NotImplementedError("flash_attn_combine requires C++ mha_combine which is not implemented")
+    """Combine partial attention outputs (split over the KV dimension).
+
+    Pure-torch implementation following the upstream FA4 combine semantics
+    (the HCFLASH C API has no mha_combine entry):
+        out_partial: (num_splits, batch, seqlen, nheads, headdim) or
+                     (num_splits, total_q, nheads, headdim) for varlen
+        lse_partial: (num_splits, batch, seqlen, nheads) or
+                     (num_splits, total_q, nheads) (log-sum-exp per split)
+    Returns (out, lse) where lse = logsumexp over splits and
+    out = sum_s exp(lse_s - lse) * out_partial_s.
+    """
+    if out_partial.dim() not in (4, 5):
+        raise AssertionError("out_partial must have 4 or 5 dimensions")
+    out_dtype = out_dtype if out_dtype is not None else out_partial.dtype
+    lse = torch.logsumexp(lse_partial.float(), dim=0)
+    scale = torch.exp(lse_partial.float() - lse.unsqueeze(0))
+    scale = torch.where(torch.isinf(scale) | torch.isnan(scale),
+                        torch.zeros_like(scale), scale)
+    combined = (scale.unsqueeze(-1) * out_partial.float()).sum(dim=0)
+    if out is None:
+        out = combined.to(out_dtype)
+    else:
+        out.copy_(combined.to(out.dtype))
+    return out, lse
 
 
 def get_scheduler_metadata(

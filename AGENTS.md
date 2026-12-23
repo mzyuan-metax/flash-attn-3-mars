@@ -6,17 +6,20 @@
 ## 1. 仓库概述
 
 - **项目**：`flash_attn_3` —— FlashAttention-3 公共 API 的 Mars HTHPCC 栈源码实现。
-- **Mars 版本**：`flash-attn-33.0.0-hpcc3.10.2.6`。
+- **版本线**：v3.0.0（旧 FA2 路由，保留）/ v3.0.0-hcflash（HCFLASH 后端）/ v3.1.0（+combine）。
+  版本性能对比见 `mars/reports/VERSIONS_PERFORMANCE.md`。
+- **Mars 版本**：`flash-attn-33.1.0-hpcc3.10.2.6`。
 - **定位**：**真实内核实现**。计算后端为 Mars HTHPCC SDK 发行的 **HCFLASH 原生内核库**
   （`libhcFlashAttn.so`，HCFLASH 2.0.0，原生 htcore1000/htcore1500 flash-attention 内核，
   torch 无关的 `extern "C"` C API），经 **ctypes 直绑**（零编译）服务 FA3 公共 API。
   不是厂商二进制重打包，也不路由到 FlashAttention-2。
 - **形态**：纯 Python 包（无自有编译扩展），`py3-none-any` wheel；
-  版本线 `3.0.0+mars<SDK 版本>torch<torch 版本>`（对齐厂商 wheel 命名）。
+  版本线 `3.1.0+mars<SDK 版本>torch<torch 版本>`（对齐厂商 wheel 命名）。
 - **目标栈**：Mars HTHPCC（hpcc），GPU 架构 htcore1000（Mars GPU；htcore1500 内核同在库内）。
 - **forward + backward**：HCFLASH C API 提供 `mha_bwd`/`mha_varlen_bwd`，本包实装反向
   （厂商 wheel 在此平台为 forward-only——本包为**超集**，见 §2.2-2）。
-  `flash_attn_combine` / `get_scheduler_metadata` 抛 `NotImplementedError`（C API 无对应）。
+  `flash_attn_combine` 为纯 torch 实现（遵循上游 combine 语义）；
+  `get_scheduler_metadata` 仍抛 `NotImplementedError`（C API 无对应）。
 
 ## 2. 架构设计
 
@@ -111,7 +114,7 @@ qkvpacked：5 维 `[B,S,3,H,D]` unbind、4 维 GQA-packed 按 `num_heads_q` spli
 
 ```bash
 cd flash-attn3-mars
-# 版本线：默认 3.0.0+mars3.10.2.6torch2.13
+# 版本线：默认 3.1.0+mars3.10.2.6torch2.13
 # 可覆盖：FA3_WHEEL_VERSION 整体，或 MARS_HPCC_VERSION / FA3_TORCH_VERSION 分量
 python -m pip wheel . --no-index --no-deps --no-build-isolation -w dist/
 ```
@@ -199,7 +202,9 @@ d=64 峰值 116.4。较 FA2（~102）**1.42×**、较厂商 FA3 二进制（136.
   `return_softmax_lse` 4 元组（num_splits>1 时真实 accum）、int→int32 cache_seqlens 转换、
   k/v append 原地更新 + 参与注意力、**num_splits 实装（1..128 + 0 启发式）**
 - **backward（dense/varlen/qkvpacked × fp16/bf16 × causal × GQA × softcap × deterministic）**
-- fp8 门控文案、qv 门控文案、combine/scheduler NotImplementedError 文案
+- fp8 门控文案、qv 门控文案、scheduler NotImplementedError 文案
+- **`flash_attn_combine`**（v3.1.0 新增）：纯 torch 实现，遵循上游 combine 语义
+  （`logsumexp(lse_partial)` + `exp(lse_s - lse)` 加权求和），支持 dense/varlen 布局
 - 调度面（attention_chunk/num_splits(dense,varlen)/pack_gqa/sm_margin/scheduler_metadata）
   接受+忽略（厂商实测无操作）
 
@@ -208,7 +213,8 @@ d=64 峰值 116.4。较 FA2（~102）**1.42×**、较厂商 FA3 二进制（136.
 | 项 | 厂商行为（真卡实测） | 本包行为 |
 | --- | --- | --- |
 | backward | NotImplementedError（forward-only 构建） | **实装**（mha_bwd/mha_varlen_bwd）——超集 |
-| flash_attn_combine / get_scheduler_metadata | NotImplementedError | 同（C API 无对应） |
+| flash_attn_combine | NotImplementedError | **实装**（纯 torch，遵循上游语义）——超集 |
+| get_scheduler_metadata | NotImplementedError | 同（C API 无对应） |
 | fp8 输入 | RuntimeError（htcore1600 门控） | 同文案（HCFLASH 仅 fp16/bf16） |
 | fp16/bf16 + descale | 忽略 | 同（对齐） |
 | qv（head_size_v≠512） | RuntimeError | 同文案；==512 时 NotImplementedError（C API 无 qv） |
@@ -229,7 +235,8 @@ d=64 峰值 116.4。较 FA2（~102）**1.42×**、较厂商 FA3 二进制（136.
 - leftpad_k：C API 死参数（永不入 kernel params）。
 - varlen-decode 面（cu_seqlens_q in kvcache / cu_seqlens_k_new / rotary_seqlens）：C API 无。
 - alibi/attn_mask：C API 支持但 FA3 公共 API 面无对应参数——未暴露。
-- scheduler metadata / flash_attn_combine：C API 无。
+- scheduler metadata：C API 无（`get_scheduler_metadata` 抛 NotImplementedError）。
+- flash_attn_combine：C API 无（本包 v3.1.0 起为纯 torch 实现）。
 
 ## 6. 已知限制
 
@@ -254,6 +261,7 @@ flash-attn3-mars/
   tests/fa3_backward.py             # 反向梯度矩阵（vs fp32 autograd）
   tests/fa3_error_parity.py         # 报错契约捕获（双 venv 比对）
   setup.py                          # 纯 Python wheel（版本线可 env 覆盖）
+  mars/                             # 测试报告（reports/）与测试
   README.md / LICENSE / AGENTS.md
 ```
 

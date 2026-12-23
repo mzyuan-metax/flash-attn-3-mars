@@ -9,7 +9,7 @@ flash_attn_3 是 FlashAttention-3 公共 API 在 Mars HTHPCC（hpcc）栈上的�
 服务 FA3 公共 API。保持上游签名与行为契约，并已在真实 Mars GPU 上完成功能验证。
 
 > 上游源：[Dao-AILab/flash-attention](https://github.com/Dao-AILab/flash-attention)（FlashAttention-3 API 设计，BSD-3-Clause）。
-> **Mars 版本**：`flash-attn-33.0.0-hpcc3.10.2.6`——
+> **Mars 版本**：`flash-attn-33.1.0-hpcc3.10.2.6`——
 > 本仓发布版本标识；其余版本线信息见 tags 与 [AGENTS.md](AGENTS.md)。
 
 ## 特性
@@ -28,6 +28,8 @@ flash_attn_3 是 FlashAttention-3 公共 API 在 Mars HTHPCC（hpcc）栈上的�
 - **反向传播**（dense / varlen / qkvpacked × fp16/bf16 × causal × GQA × softcap ×
   deterministic）——HCFLASH `mha_bwd`/`mha_varlen_bwd`（参照实现在此平台为
   forward-only，本包为超集）
+- `flash_attn_combine`：`out_partial`/`lse_partial` 的 split 归并（纯 torch 实现，
+  遵循上游语义：logsumexp + 按 lse 归一化加权）
 - 报错契约逐字对齐（fp8 门控、qv 门控、rotary-无-kv、int64 cache_seqlens、
   combine/scheduler 的 NotImplementedError 文案）；调度面参数（attention_chunk/
   num_splits(dense,varlen)/pack_gqa/sm_margin/scheduler_metadata）接受并忽略
@@ -73,6 +75,7 @@ python tests/fa3_error_parity.py # 报错契约比对
 ## Release 情况
 
 各版本以 tag 发布，预编译 wheel 见附件；见 [Releases](../../releases) 页。
+版本性能对比报告：`mars/reports/VERSIONS_PERFORMANCE.md`（v3.0.0 / v3.0.0-hcflash / v3.1.0 三者全网格对照）。
 许可与引用：见 [LICENSE](LICENSE)（BSD-3-Clause）。Public API design based on
 FlashAttention-3（Copyright (c) 2023, Tri Dao）；若对您的研究有帮助，请引用原始工作。
 
