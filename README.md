@@ -79,8 +79,11 @@ d=128 峰值 **145.2 TFLOPS**（non-causal）/ **146.2**（causal），d=64 峰�
 [前向速度 vs 序列长度](mars/reports/charts/attn_forward_vs_seqlen.svg) ·
 [跨实现峰值对比](mars/reports/charts/attn_peak_comparison.svg) ·
 [FA3 版本对比](mars/reports/charts/fa3_versions_comparison.svg)。
-FA4：N/A（CuTeDSL 实现仅面向 Hopper/Blackwell，Mars GPU 无可运行形态；
-分析见 [FA4_STANDALONE_AND_RUST_ANALYSIS.md](mars/reports/FA4_STANDALONE_AND_RUST_ANALYSIS.md)）。
+FA4：上游 CuTeDSL 实现仅面向 Hopper/Blackwell，Mars GPU 无可运行形态；**但 Mars 已在
+`mars-hctlass-dsl` 的 `fa4/` 子包中给出 FA4 公共 API 的独立 Mars kernel 实现**
+（`flash_attn_4_mars`，hctlass/cute + htcc，真卡 47/47 PASS，最佳 7.79 TFLOPS），
+见 [mars-hctlass-dsl fa4](https://github.com/mzyuan-metax/mars-hctlass-dsl/tree/main/fa4)；
+分析与 Rust 实证见 [FA4_STANDALONE_AND_RUST_ANALYSIS.md](mars/reports/FA4_STANDALONE_AND_RUST_ANALYSIS.md)。
 
 ## 4. 提示词
 

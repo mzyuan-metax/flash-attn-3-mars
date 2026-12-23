@@ -4,6 +4,27 @@
 > (a) FA4 是否可不依赖 FA2、单独按 Mars 硬件特性实现？
 > (b) 用 Rust 写 kernel 能否提升性能（HCFLASH / FA4 / DSL）？
 
+
+## 〇、实现状态更新（2026-12-23 晚）
+
+**已交付可运行实现**：`mars-hctlass-dsl` 仓 `fa4/` 子包（`flash_attn_4_mars`）——
+FA4 公共 API（`flash_attn_func` / `varlen` / `qkvpacked` / `combine`）经 DSL codegen →
+hctlass/cute → htcc 在 Mars GPU 上真实运行的独立 kernel 实现（**不路由 FA2、不调用厂商库**）。
+
+- **正确性**：`mars/tests/test_fa4_mars.py` **47/47 PASS**（fp16/bf16 × D64/D128 ×
+  causal/非 causal × 尾块 × LSE × window × softcap × GQA × 交叉注意力 × qkvpacked ×
+  varlen × combine × 门禁拒绝）。
+- **性能**：最佳 **7.79 TFLOPS**（B1 H8 S2048 D64 dense fp16）——正确性优先 + 基础优化
+  （P→A 寄存器重解释、Q 常驻寄存器、128-bit 装载、D≤64 两级 KV 环）；距 FA2 成熟
+  kernel（~102 TFLOPS）仍有差距，属当前实现阶段（非硬件上限）。
+- **Rust**：已在真机实测 Rust host FFI 与 Python ctypes 调同一 C API（141.9 vs 140.8
+  TFLOPS，差异 ~0.8% 噪声内）→ **Rust 不提升 kernel 性能**（`mars/reports/RUST_HOST_EVIDENCE.md`）。
+
+下文为设计层面的原始分析（可行性与边界），实现细节见
+`mars-hctlass-dsl/fa4/README.md` 与 `mars/reports/FA4_PERFORMANCE.md`。
+
+---
+
 ## 一、FA4 能否不基于 FA2，独立按 Mars 硬件实现？
 
 **结论：可以独立实现，但只能实现 FA2 级算法/性能；FA3/FA4 级特性硬件不可达。**
