@@ -72,6 +72,13 @@ python tests/fa3_error_parity.py # 报错契约比对
 运行环境建法（隔离 venv 桥接 torch 环境 + SDK 环境变量）见 [AGENTS.md](AGENTS.md)；
 部署、Demo、模型与算子性能信息见 AGENTS.md。
 
+性能与对比报告（`mars/reports/`）：
+- `VERSIONS_PERFORMANCE.md`：v3.0.0 / v3.0.0-hcflash / v3.1.0 三版本全网格对比
+- `FA4_STANDALONE_AND_RUST_ANALYSIS.md`：FA4 独立实现与 Rust 性能分析
+
+跨实现前向对比（原生 SDPA / hcTriton / TileLang / FA2 2.6.3 / FA2 2.8.3 / FA3 HCFLASH / FA3 厂商）
+与 FA2 2.8.3 反向缺陷 A/B 见 `docs/CROSS_IMPL_ATTENTION_BENCH_MARS.md`（flash-attention-mars 仓）。
+
 ## Release 情况
 
 各版本以 tag 发布，预编译 wheel 见附件；见 [Releases](../../releases) 页。

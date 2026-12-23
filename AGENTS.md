@@ -185,7 +185,10 @@ einsum 精确 softmax、底右 causal、GQA 头展开、tanh-cap softcap）：
 HCFLASH 原生 kernel 全网格（head_dim 64/128、hidden 2048、seqlen 512–16384、causal 开/关、
 fp16/bf16）实测：**d=128 non-causal 峰值 145.2 TFLOPS**（fp16，s=16384）、causal 145.3；
 d=64 峰值 116.4。较 FA2（~102）**1.42×**、较厂商 FA3 二进制（136.0）**1.07×**。
-完整表格与对照见 `docs/PERFORMANCE.md`。
+完整表格与对照见 `docs/PERFORMANCE.md`；三版本（v3.0.0/v3.0.0-hcflash/v3.1.0）对照见
+`mars/reports/VERSIONS_PERFORMANCE.md`；跨实现对比与 FA2 2.8.3 A/B 见 flash-attention-mars 仓
+`docs/CROSS_IMPL_ATTENTION_BENCH_MARS.md`；FA4 独立实现与 Rust 分析见
+`mars/reports/FA4_STANDALONE_AND_RUST_ANALYSIS.md`。
 
 ## 5. API 对齐 / 缺口清单
 
