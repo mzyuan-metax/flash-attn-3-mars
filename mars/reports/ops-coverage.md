@@ -8,7 +8,7 @@
 **覆盖率：20/27 = 74%**（支持 20 项 = 前向 12 + 反向 8；不支持 7 项见清单。
 其余表中 alibi/attn_mask、scheduler metadata 不计入分母——非 FA3 公共 API 算子参数面。）
 
-## 支持清单（前向）
+## 支持清单（前向，状态均为 `支持` ✅）
 
 | 算子形态 | 说明 | 验证 |
 |---|---|---|
@@ -25,7 +25,7 @@
 | lse 数值 | 全用例 ≤9.5e-7 | 探针 |
 | causal 语义 | 底右对齐（Sq≠Sk 全矩阵探针确认） | 探针 1.4e-4 |
 
-## 支持清单（反向）
+## 支持清单（反向，状态均为 `支持` ✅；其中 backward 由初判不支持转为支持，见下节）
 
 | 算子形态 | 说明 | 验证 |
 |---|---|---|
@@ -53,3 +53,11 @@
 > 不计入分母（非 FA3 公共 API 算子参数面）：alibi / attn_mask（C API 支持但公共 API
 > 面无对应参数——未暴露）；scheduler metadata（C API 无，`get_scheduler_metadata`
 > 抛 NotImplementedError——属函数 API 面，见 api-coverage.md）。
+
+## 初判不支持（待深挖）与转支持记录
+
+- **初判不支持（待深挖）**：无挂起项。
+- **转支持（⬆️）**：反向算子族（dense/varlen/qkvpacked bwd）在 v3.0.0 线曾按参照 forward-only 契约初判不支持，
+  2026-12-23 切换 HCFLASH 原生后端后转为支持并真卡验证（`fa3_backward.py` 32/32 PASS）；
+  追溯记录见 [PORT-HISTORY.md](../docs/PORT-HISTORY.md)「转支持记录」与 [KNOWN-ISSUES.md](../docs/KNOWN-ISSUES.md)。
+- 上方「不支持清单」7 项均带具体原因（C API 缺口/内核 dtype 或维度边界/死参数），状态为 `不支持` ❌。

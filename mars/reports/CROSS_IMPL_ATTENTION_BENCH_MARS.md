@@ -13,7 +13,7 @@
 - **计分**：`fwd TFLOPS = 4·b·s²·heads·d / t`，causal 折半（与上游一致）。
 - **计时**（所有实现统一）：warmup 2 次 + `torch.cuda.synchronize()` + `time.perf_counter` 循环，s≥8192 取 6 次平均、其余 12 次；JIT 类实现（triton/tilelang）的编译发生在 warmup 之前，不计入；host 侧每次调用开销计入（wall-clock 口径）。
 - **正确性**：每点对拍 fp32 SDPA 参考（按 head 分块以控制 s² fp32 显存），报告 `max|diff|`；24 点全部有限（finite）、max|diff| ≤ 1.4e-3（该值由 fp16 输出量化主导，各实现一致）。反向正确性另由 `verify_grads.py` 相对误差门禁覆盖（§4）。
-- 脚本：`fa-mars-bench/cross_impl_bench.py`（本机与真机同文件）；原始输出 `fa-mars-bench/cross_raw/full_<impl>.log`（真机 `/home/test/cross-impl-bench/logs/`）。
+- 脚本：`mars/benchmarks/cross_impl_bench.py`；原始输出 `mars/benchmarks/cross_raw/full_<impl>.log`（归档于 `mars/benchmarks/cross_raw/`）。
 
 ## 2. 结论摘要
 
@@ -86,7 +86,7 @@
 | 128 | 0 | 24.7 | 25.3 | 26.1 | 32.1 | 24.0 | 32.3 |
 | 128 | 1 | 12.7 | 17.5 | 21.5 | 18.2 | 20.3 | 21.1 |
 
-配置：沿用 `/home/test/attn/attention/triton_flash_attn.py` 的 Mars 扫描调优档位（s≤2048：BM=64/BN=16/4 warps；s≥4096：BM=128/BN=32/8 warps）；本轮在该 kernel 基础上扩展 fp16（指针元素类型推断）与 causal（对角块 mask + 循环上界收至对角块），d=64 沿用 d=128 的调优档位（未单独扫描）。
+配置：沿用 维护工作区中的 `triton_flash_attn.py` 的 Mars 扫描调优档位（s≤2048：BM=64/BN=16/4 warps；s≥4096：BM=128/BN=32/8 warps）；本轮在该 kernel 基础上扩展 fp16（指针元素类型推断）与 causal（对角块 mask + 循环上界收至对角块），d=64 沿用 d=128 的调优档位（未单独扫描）。
 
 #### TileLang（`tilelang-src/examples/flash_attention/example_mha_fwd_bshd.py`）
 
@@ -207,10 +207,10 @@
 
 ## 7. 附：脚本与原始数据
 
-- 基准脚本：`fa-mars-bench/cross_impl_bench.py`（真机 `/home/test/cross-impl-bench/cross_impl_bench.py`）；d=64 复测脚本 `recheck64.py`（真机同目录）
-- 原始输出（真机 `/home/test/cross-impl-bench/logs/`，本地 `fa-mars-bench/cross_raw/`）：
+- 基准脚本：`mars/benchmarks/cross_impl_bench.py`（`mars/benchmarks/cross_impl_bench.py`）；d=64 复测脚本 `recheck64.py`
+- 原始输出（已入仓归档在 `mars/benchmarks/cross_raw/`）：
   `full_native.log` / `full_fa2.log`（2.6.3）/ `full_fa2283.log` / `full_fa3_hcflash.log` / `full_fa3_vendor.log` / `full_triton.log` / `full_tilelang.log`（各 24 点，0 FAIL）
-- 反向 A/B 日志（真机 `~/fa2-upgrade/logs/`，本地 `fa-mars-bench/cross_raw/`）：`verify283-unfixed.log`（7/12）、`verify283-fixed.log`（12/12）
-- 解析后数据：`fa-mars-bench/cross_parsed.json`、表格生成中间件 `fa-mars-bench/cross_tables.md`
+- 反向 A/B 日志（`mars/benchmarks/cross_raw/`）：`verify283-unfixed.log`（7/12）、`verify283-fixed.log`（12/12）
+- 解析后数据：`mars/benchmarks/cross_parsed.json`、表格生成中间件 `mars/benchmarks/cross_tables.md`
 - 既有报告：`FA2_FA3_MARS_BENCHMARK_REPORT.md`（FA2/FA3/SDPA 48 点 × fp16/bf16 + fwd+bwd + 反向缺陷定位）、`hcflash_bench.out`、`all_out.txt`
 - 2.8.3 未修复安装保留于真机 `~/fa2-upgrade/py283-unfixed`（A 侧复现用）；修复版 wheel：`~/fa2-upgrade/trees/port-2.8.3/dist/flash_attn-2.8.3+torch2.13-cp312-cp312-linux_x86_64.whl`

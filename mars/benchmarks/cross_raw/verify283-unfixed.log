@@ -1,0 +1,16 @@
+flash_attn 2.8.3 @ <py283>/flash_attn/__init__.py
+<site-packages>/torch/nn/functional.py:6559: UserWarning: 1Torch was not compiled with memory efficient attention. (Triggered internally at <env-path>:1018.)
+  return _scaled_dot_product_attention(query, key, value, attn_mask, dropout_p, is_causal, scale = scale, enable_gqa = enable_gqa)
+FAIL varlen b=1 h=1 d=128 seqlens=[8192] causal=0 float16: dq=7.19e-01 dk=9.99e+00 dv=9.99e+00 finite=False
+PASS varlen b=2 h=4 d=64 seqlens=[512, 1024] causal=0 float16: dq=2.99e-04 dk=2.94e-04 dv=2.93e-04 finite=True
+FAIL b=1 s=8192 h=1 d=128 causal=0 float16: o=2.88e-04 dq=7.19e-01 dk=9.99e+00 dv=9.99e+00 finite=False
+FAIL b=1 s=8192 h=1 d=128 causal=0 bfloat16: o=2.30e-03 dq=7.19e-01 dk=9.99e+00 dv=9.99e+00 finite=False
+PASS b=1 s=8192 h=1 d=128 causal=1 float16: o=2.57e-04 dq=2.99e-04 dk=2.98e-04 dv=2.88e-04 finite=True
+PASS b=1 s=4096 h=1 d=128 causal=0 float16: o=2.83e-04 dq=2.96e-04 dk=2.93e-04 dv=2.99e-04 finite=True
+PASS b=1 s=16384 h=1 d=128 causal=0 float16: o=2.88e-04 dq=2.95e-04 dk=2.93e-04 dv=3.25e-04 finite=True
+PASS b=1 s=8192 h=1 d=64 causal=0 float16: o=2.79e-04 dq=2.99e-04 dk=2.93e-04 dv=3.04e-04 finite=True
+FAIL b=2 s=8192 h=16 d=128 causal=0 float16: o=2.87e-04 dq=7.12e-01 dk=9.99e+00 dv=9.99e+00 finite=False
+FAIL b=1 s=8192 h=1 d=128 causal=0 float16: o=2.88e-04 dq=7.19e-01 dk=3.85e+01 dv=3.93e+01 finite=True
+PASS b=1 s=512 h=4 d=64 causal=0 float16: o=2.75e-04 dq=3.00e-04 dk=2.94e-04 dv=2.92e-04 finite=True
+PASS b=1 s=1024 h=8 d=128 causal=1 bfloat16: o=2.00e-03 dq=2.45e-03 dk=2.42e-03 dv=2.30e-03 finite=True
+RESULT: 7/12 PASS

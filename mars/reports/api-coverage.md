@@ -7,7 +7,7 @@
 
 **覆盖率：5/6 = 83%**（函数级；功能面明细见下）
 
-## 支持清单（5）
+## 支持清单（5，状态均为 `支持` ✅；backward/combine 扩展能力见功能面说明）
 
 | API | 说明 | 验证方式 / 结果 |
 |---|---|---|
@@ -36,3 +36,10 @@
 | dense/varlen 的 `num_splits` | 调度 no-op（C API 内部恒 1；与厂商可观测行为一致；with_kvcache 例外——已实装） |
 | head_dim > 512（fwd）/ > 256（bwd）、非 8 倍数 | 内核能力边界（内部 round 32；接口层做 8 倍数零填充规整） |
 | alibi / attn_mask | C API 支持但 FA3 公共 API 面无对应参数——未暴露 |
+
+## 初判不支持（待深挖）与转支持记录
+
+- **初判不支持（待深挖）**：无挂起项。
+- **转支持（⬆️）**：`flash_attn_combine` 在 v3.0.0 线曾抛 `NotImplementedError`（C API 无入口），
+  v3.1.0 起以纯 torch 实现转为支持（真卡对拍 maxdiff 0.0），追溯见 [PORT-HISTORY.md](../docs/PORT-HISTORY.md)。
+- `get_scheduler_metadata` 状态为 `不支持` ❌（HCFLASH C API 无对应入口，报错文案与参照一致）。

@@ -1,0 +1,28 @@
+=== impl=fa3 : flash_attn_3 @ <venv-fa3-hcflash site-packages>/flash_attn_3/__init__.py ===
+torch 2.13.1+torch2.13.1-hpcc3.10.2.6 device Mars GPU
+<site-packages>/torch/nn/functional.py:6559: UserWarning: 1Torch was not compiled with memory efficient attention. (Triggered internally at <env-path>:1018.)
+  return _scaled_dot_product_attention(query, key, value, attn_mask, dropout_p, is_causal, scale = scale, enable_gqa = enable_gqa)
+OK d=64 causal=0 b=32 s=512 ms=1.107 TFLOPS=62.1 maxdiff=2.8610e-04
+OK d=64 causal=0 b=16 s=1024 ms=1.731 TFLOPS=79.4 maxdiff=2.4909e-04
+OK d=64 causal=0 b=8 s=2048 ms=2.707 TFLOPS=101.6 maxdiff=1.2845e-04
+OK d=64 causal=0 b=4 s=4096 ms=5.076 TFLOPS=108.3 maxdiff=7.4655e-05
+OK d=64 causal=0 b=2 s=8192 ms=9.930 TFLOPS=110.7 maxdiff=5.5686e-05
+OK d=64 causal=0 b=1 s=16384 ms=19.194 TFLOPS=114.6 maxdiff=3.8974e-05
+OK d=64 causal=1 b=32 s=512 ms=0.734 TFLOPS=46.8 maxdiff=1.1833e-03
+OK d=64 causal=1 b=16 s=1024 ms=0.980 TFLOPS=70.1 maxdiff=1.1647e-03
+OK d=64 causal=1 b=8 s=2048 ms=1.522 TFLOPS=90.3 maxdiff=1.1709e-03
+OK d=64 causal=1 b=4 s=4096 ms=2.654 TFLOPS=103.6 maxdiff=1.1086e-03
+OK d=64 causal=1 b=2 s=8192 ms=5.041 TFLOPS=109.1 maxdiff=1.0817e-03
+OK d=64 causal=1 b=1 s=16384 ms=9.496 TFLOPS=115.8 maxdiff=9.9802e-04
+OK d=128 causal=0 b=32 s=512 ms=0.597 TFLOPS=115.2 maxdiff=3.5679e-04
+OK d=128 causal=0 b=16 s=1024 ms=1.095 TFLOPS=125.5 maxdiff=2.3818e-04
+OK d=128 causal=0 b=8 s=2048 ms=2.021 TFLOPS=136.0 maxdiff=2.1529e-04
+OK d=128 causal=0 b=4 s=4096 ms=3.911 TFLOPS=140.6 maxdiff=9.6619e-05
+OK d=128 causal=0 b=2 s=8192 ms=7.734 TFLOPS=142.2 maxdiff=4.8310e-05
+OK d=128 causal=0 b=1 s=16384 ms=15.184 TFLOPS=144.8 maxdiff=3.1739e-05
+OK d=128 causal=1 b=32 s=512 ms=0.430 TFLOPS=80.0 maxdiff=1.1225e-03
+OK d=128 causal=1 b=16 s=1024 ms=0.649 TFLOPS=105.9 maxdiff=1.1377e-03
+OK d=128 causal=1 b=8 s=2048 ms=1.119 TFLOPS=122.8 maxdiff=1.3750e-03
+OK d=128 causal=1 b=4 s=4096 ms=2.029 TFLOPS=135.5 maxdiff=1.0638e-03
+OK d=128 causal=1 b=2 s=8192 ms=3.932 TFLOPS=139.8 maxdiff=9.7513e-04
+OK d=128 causal=1 b=1 s=16384 ms=7.520 TFLOPS=146.2 maxdiff=1.2388e-03

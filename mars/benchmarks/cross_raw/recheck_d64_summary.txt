@@ -1,0 +1,5 @@
+FA2 d=64 forward recheck (independent second measurement, fp16, GPU1):
+2.6.3: causal s=8192 95.6 | causal s=16384 84.2 | non-causal s=8192 93.3 | non-causal s=16384 94.0 TFLOPS
+2.8.3: causal s=8192 96.4 | causal s=16384 69.8 | non-causal s=8192 89.1 | non-causal s=16384 89.9 TFLOPS
+Conclusion: 2.8.3 d=64 causal s=8192 full-sweep value 60.4 was a one-off anomaly (recheck 96.4 ~ parity).
+Confirmed 2.8.3 fwd regressions vs 2.6.3: causal s=16384 -17%, non-causal large-s -4.5%. d=128 parity.

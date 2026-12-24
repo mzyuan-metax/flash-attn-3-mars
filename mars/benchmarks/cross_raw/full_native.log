@@ -1,0 +1,28 @@
+=== impl=native : torch SDPA (native) ===
+torch 2.13.1+torch2.13.1-hpcc3.10.2.6 device Mars GPU
+<site-packages>/torch/nn/functional.py:6559: UserWarning: 1Torch was not compiled with memory efficient attention. (Triggered internally at <env-path>:1018.)
+  return _scaled_dot_product_attention(query, key, value, attn_mask, dropout_p, is_causal, scale = scale, enable_gqa = enable_gqa)
+OK d=64 causal=0 b=32 s=512 ms=1.076 TFLOPS=63.9 maxdiff=2.8610e-04
+OK d=64 causal=0 b=16 s=1024 ms=1.725 TFLOPS=79.7 maxdiff=2.4909e-04
+OK d=64 causal=0 b=8 s=2048 ms=3.159 TFLOPS=87.0 maxdiff=1.2940e-04
+OK d=64 causal=0 b=4 s=4096 ms=6.092 TFLOPS=90.2 maxdiff=7.4655e-05
+OK d=64 causal=0 b=2 s=8192 ms=11.794 TFLOPS=93.2 maxdiff=5.5686e-05
+OK d=64 causal=0 b=1 s=16384 ms=23.489 TFLOPS=93.6 maxdiff=3.6955e-05
+OK d=64 causal=1 b=32 s=512 ms=0.628 TFLOPS=54.7 maxdiff=1.1833e-03
+OK d=64 causal=1 b=16 s=1024 ms=0.974 TFLOPS=70.6 maxdiff=1.1647e-03
+OK d=64 causal=1 b=8 s=2048 ms=1.691 TFLOPS=81.3 maxdiff=1.1709e-03
+OK d=64 causal=1 b=4 s=4096 ms=3.145 TFLOPS=87.4 maxdiff=1.1086e-03
+OK d=64 causal=1 b=2 s=8192 ms=5.828 TFLOPS=94.3 maxdiff=1.0817e-03
+OK d=64 causal=1 b=1 s=16384 ms=13.074 TFLOPS=84.1 maxdiff=9.9802e-04
+OK d=128 causal=0 b=32 s=512 ms=0.885 TFLOPS=77.6 maxdiff=3.5679e-04
+OK d=128 causal=0 b=16 s=1024 ms=1.579 TFLOPS=87.0 maxdiff=2.3818e-04
+OK d=128 causal=0 b=8 s=2048 ms=2.968 TFLOPS=92.6 maxdiff=2.1529e-04
+OK d=128 causal=0 b=4 s=4096 ms=5.669 TFLOPS=97.0 maxdiff=9.6619e-05
+OK d=128 causal=0 b=2 s=8192 ms=10.897 TFLOPS=100.9 maxdiff=4.8310e-05
+OK d=128 causal=0 b=1 s=16384 ms=21.494 TFLOPS=102.3 maxdiff=3.1739e-05
+OK d=128 causal=1 b=32 s=512 ms=0.541 TFLOPS=63.5 maxdiff=1.1225e-03
+OK d=128 causal=1 b=16 s=1024 ms=0.889 TFLOPS=77.3 maxdiff=1.1377e-03
+OK d=128 causal=1 b=8 s=2048 ms=1.601 TFLOPS=85.9 maxdiff=1.3750e-03
+OK d=128 causal=1 b=4 s=4096 ms=2.843 TFLOPS=96.7 maxdiff=1.0638e-03
+OK d=128 causal=1 b=2 s=8192 ms=5.526 TFLOPS=99.5 maxdiff=9.7513e-04
+OK d=128 causal=1 b=1 s=16384 ms=10.747 TFLOPS=102.3 maxdiff=1.2388e-03

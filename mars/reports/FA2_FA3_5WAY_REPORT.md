@@ -98,7 +98,9 @@ Self-built FA3/FA3-vendor **1.28×** · Self-built FA3/FA2 **0.97×**（除 S512
 
 ## 5. 复现
 
-- 脚本：`fa-mars-bench/bench4_impls.py --impl fa2|sdpa|fa3hc|fa3vendor|fa3self`
-  （fa2/sdpa → fa-venv；fa3hc → venv-fa3-310；fa3vendor → venv-fa3；
-  fa3self → fa-venv + `PYTHONPATH=fa3_selfbuild`（v3.0.0 API 包））。
-- 原始数据：`fa-mars-bench/bench4_impls.jsonl`（4 实现）、`b4_fa3self.jsonl`（自编译 FA3）。
+- 脚本（已入仓）：`mars/benchmarks/bench4_impls.py --impl fa2|sdpa|fa3hc|fa3vendor|fa3self`。
+  Python 环境选择：FA2/SDPA → 安装 `flash-attention-mars` 的 venv；FA3-HCFLASH → 安装本包的 venv；
+  FA3 vendor → 安装厂商预编译 `flash_attn_3` wheel 的隔离 venv（仅作对照）；自编译 FA3 → 安装自编译 FA2 内核 + FA3 API 包
+  （v3.0.0 线，不使用任何厂商二进制）。
+- 原始数据（已入仓）：`mars/benchmarks/bench4_impls.jsonl`（前四实现）、`mars/benchmarks/b4_fa3self.jsonl`（自编译 FA3）。
+- 图表：`charts/attn_5way_vs_seqlen.{svg,png}`、`charts/attn_5way_peak_mean.{svg,png}`。

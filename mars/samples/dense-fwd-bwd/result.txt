@@ -1,0 +1,5 @@
+# 真机运行结果（Mars GPU，fp16，torch 2.13，v3.1.0 HCFLASH 后端）
+out shape      : (2, 1024, 8, 128)  lse shape=(2, 8, 1024)
+q.grad shape   : (2, 1024, 8, 128) finite=True
+rel err: out=2.50e-04 dq=3.10e-04 dk=3.10e-04 dv=2.88e-04
+PASS

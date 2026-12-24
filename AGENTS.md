@@ -257,22 +257,34 @@ fa3_versions_comparison）。
 ## 7. 目录结构
 
 ```
-flash-attn3-mars/
-  flash_attn_3/__init__.py          # __version__ + re-export
+flash-attn-3-mars/
+  flash_attn_3/__init__.py              # __version__ + re-export
   flash_attn_3/flash_attn_interface.py  # 公共 API + autograd + 路由 + 门控
-  flash_attn_3/_hcflash.py          # HCFLASH C API ctypes 绑定
-  flash_attn_interface.py           # 顶层 shim
-  tests/fa3_e2e.py                  # 32 项 e2e（vs fp32 参考 + dump/compare 双跑）
-  tests/fa3_backward.py             # 反向梯度矩阵（vs fp32 autograd）
-  tests/fa3_error_parity.py         # 报错契约捕获（双 venv 比对）
-  setup.py                          # 纯 Python wheel（版本线可 env 覆盖）
-  mars/                             # 移植新增统一目录（PROMPT.md / requirements.txt /
-                                    #   reports/（含 charts/ 与五类覆盖清单）/ tests/ / scripts/）
-  README.md / LICENSE / AGENTS.md
+  flash_attn_3/_hcflash.py              # HCFLASH C API ctypes 绑定
+  flash_attn_interface.py               # 顶层 shim
+  tests/                                # 源测试脚本（fa3_e2e / fa3_backward / fa3_error_parity）
+  setup.py                              # 纯 Python wheel（版本线可 env 覆盖）
+  README.md                             # 英文主入口（十节规范，编译/验证/运行只留代码块）
+  LICENSE / AGENTS.md
+  mars/                                 # 移植新增统一目录（规范 §6A 17 条）
+    README.md                           # mars 目录说明 + 维护技能 + 分工
+    QUICK_START.md                      # 详细构建/环境搭建/验证/运行步骤
+    ENV.md                              # 真机环境快照（无 IP/凭据）
+    PERF.md                             # 性能基准与平台特性优化台账
+    benchmarks/                         # 基准脚本 + 原始数据（jsonl/out/cross_raw）
+    PROMPT.md / requirements.txt        # 完整提示词 / 依赖单一事实源
+    docs/                               # README / PORT-HISTORY / KNOWN-ISSUES / PORT-DIFF / UPSTREAM-TRACK
+    reports/                            # 覆盖率清单（四态）+ 专项报告 + charts/
+    ops/                                # 算子能力面与算子测试报告
+    samples/                            # Demo 案例（dense-fwd-bwd/）
+    tests/                              # 可复现测试副本（与根 tests/ 同步）
+    scripts/install_deps.sh             # 离线感知依赖安装
+    tools/rust-hcflash-host/            # Rust host FFI 对照实验源码
 ```
 
 > `mars/tests/` 为根目录 `tests/` 的同源副本（可复现入口）；两处同步维护。
 > 测试覆盖明细（函数 API 5/6、算子 20/27）见 `mars/reports/api-coverage.md` /
-> `ops-coverage.md`；README「功能」节摘要与之一致。
+> `ops-coverage.md`；测试报告见 `mars/ops/REPORT.md`；README「功能」节摘要与之一致。
+> 迁移/调优历史与技能反哺去向见 `mars/docs/PORT-HISTORY.md`；已知问题见 `mars/docs/KNOWN-ISSUES.md`。
 
 无 CI 配置、无构建脚本依赖（纯 Python wheel，任何能跑 pip 的环境可构建）。

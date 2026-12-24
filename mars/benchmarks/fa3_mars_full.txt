@@ -1,0 +1,59 @@
+=== fa3_mars (flash-attn-3-mars pure-Python adapter) ===
+<site-packages>/torch/nn/functional.py:6559: UserWarning: 1Torch was not compiled with memory efficient attention. (Triggered internally at <env-path>:1018.)
+  return _scaled_dot_product_attention(query, key, value, attn_mask, dropout_p, is_causal, scale = scale, enable_gqa = enable_gqa)
+dt=float16 d=64 causal=0 b=32 s=512 ms=1.016 TF=67.6 maxdiff=0.0003
+dt=float16 d=64 causal=0 b=16 s=1024 ms=1.693 TF=81.2 maxdiff=0.0002
+dt=float16 d=64 causal=0 b=8 s=2048 ms=3.177 TF=86.5 maxdiff=0.0001
+dt=float16 d=64 causal=0 b=4 s=4096 ms=6.090 TF=90.3 maxdiff=0.0001
+dt=float16 d=64 causal=0 b=2 s=8192 ms=11.876 TF=92.6 maxdiff=0.0001
+[W1222 10:00:14.147626993 CUDACachingAllocator.cpp:3941] memory allocation failed with OOM on device 0 while trying to allocate 34359738368 bytes (free: 31048327168, total: 68283269120).
+[W1222 10:00:14.189529275 CUDACachingAllocator.cpp:3941] memory allocation failed with OOM on device 0 while trying to allocate 34359738368 bytes (free: 31203516416, total: 68283269120).
+dt=float16 d=64 causal=0 b=1 s=16384 FAIL OutOfMemoryError: CUDA out of memory. Tried to allocate 32.00 GiB. GPU 0 has a total capacity of 6
+dt=float16 d=64 causal=1 b=32 s=512 ms=0.707 TF=48.6 maxdiff=0.0012
+dt=float16 d=64 causal=1 b=16 s=1024 ms=0.972 TF=70.7 maxdiff=0.0012
+dt=float16 d=64 causal=1 b=8 s=2048 ms=1.716 TF=80.1 maxdiff=0.0012
+dt=float16 d=64 causal=1 b=4 s=4096 ms=3.167 TF=86.8 maxdiff=0.0011
+dt=float16 d=64 causal=1 b=2 s=8192 ms=5.896 TF=93.2 maxdiff=0.0011
+[W1222 10:00:14.746213151 CUDACachingAllocator.cpp:3941] memory allocation failed with OOM on device 0 while trying to allocate 34359738368 bytes (free: 29567733760, total: 68283269120).
+[W1222 10:00:14.850749691 CUDACachingAllocator.cpp:3941] memory allocation failed with OOM on device 0 while trying to allocate 34359738368 bytes (free: 30127677440, total: 68283269120).
+dt=float16 d=64 causal=1 b=1 s=16384 FAIL OutOfMemoryError: CUDA out of memory. Tried to allocate 32.00 GiB. GPU 0 has a total capacity of 6
+dt=float16 d=128 causal=0 b=32 s=512 ms=0.881 TF=78.0 maxdiff=0.0004
+dt=float16 d=128 causal=0 b=16 s=1024 ms=1.591 TF=86.4 maxdiff=0.0002
+dt=float16 d=128 causal=0 b=8 s=2048 ms=2.975 TF=92.4 maxdiff=0.0002
+dt=float16 d=128 causal=0 b=4 s=4096 ms=5.672 TF=96.9 maxdiff=0.0001
+dt=float16 d=128 causal=0 b=2 s=8192 ms=10.893 TF=100.9 maxdiff=0.0000
+dt=float16 d=128 causal=0 b=1 s=16384 ms=21.517 TF=102.2 maxdiff=0.0000
+dt=float16 d=128 causal=1 b=32 s=512 ms=0.561 TF=61.2 maxdiff=0.0011
+dt=float16 d=128 causal=1 b=16 s=1024 ms=0.899 TF=76.5 maxdiff=0.0011
+dt=float16 d=128 causal=1 b=8 s=2048 ms=1.590 TF=86.5 maxdiff=0.0014
+dt=float16 d=128 causal=1 b=4 s=4096 ms=2.830 TF=97.1 maxdiff=0.0011
+dt=float16 d=128 causal=1 b=2 s=8192 ms=5.517 TF=99.6 maxdiff=0.0010
+dt=float16 d=128 causal=1 b=1 s=16384 ms=10.757 TF=102.2 maxdiff=0.0012
+dt=bfloat16 d=64 causal=0 b=32 s=512 ms=1.074 TF=64.0 maxdiff=0.0021
+dt=bfloat16 d=64 causal=0 b=16 s=1024 ms=1.701 TF=80.8 maxdiff=0.0018
+dt=bfloat16 d=64 causal=0 b=8 s=2048 ms=3.180 TF=86.4 maxdiff=0.0016
+dt=bfloat16 d=64 causal=0 b=4 s=4096 ms=6.103 TF=90.1 maxdiff=0.0006
+dt=bfloat16 d=64 causal=0 b=2 s=8192 ms=11.893 TF=92.4 maxdiff=0.0004
+[W1222 10:00:17.152256093 CUDACachingAllocator.cpp:3941] memory allocation failed with OOM on device 0 while trying to allocate 34359738368 bytes (free: 31037837312, total: 68283269120).
+[W1222 10:00:17.194124170 CUDACachingAllocator.cpp:3941] memory allocation failed with OOM on device 0 while trying to allocate 34359738368 bytes (free: 31193030656, total: 68283269120).
+dt=bfloat16 d=64 causal=0 b=1 s=16384 FAIL OutOfMemoryError: CUDA out of memory. Tried to allocate 32.00 GiB. GPU 0 has a total capacity of 6
+dt=bfloat16 d=64 causal=1 b=32 s=512 ms=0.741 TF=46.4 maxdiff=0.0100
+dt=bfloat16 d=64 causal=1 b=16 s=1024 ms=0.975 TF=70.5 maxdiff=0.0107
+dt=bfloat16 d=64 causal=1 b=8 s=2048 ms=1.726 TF=79.6 maxdiff=0.0087
+dt=bfloat16 d=64 causal=1 b=4 s=4096 ms=3.167 TF=86.8 maxdiff=0.0093
+dt=bfloat16 d=64 causal=1 b=2 s=8192 ms=5.911 TF=93.0 maxdiff=0.0087
+[W1222 10:00:17.751018244 CUDACachingAllocator.cpp:3941] memory allocation failed with OOM on device 0 while trying to allocate 34359738368 bytes (free: 29559345152, total: 68283269120).
+[W1222 10:00:17.855679017 CUDACachingAllocator.cpp:3941] memory allocation failed with OOM on device 0 while trying to allocate 34359738368 bytes (free: 30119288832, total: 68283269120).
+dt=bfloat16 d=64 causal=1 b=1 s=16384 FAIL OutOfMemoryError: CUDA out of memory. Tried to allocate 32.00 GiB. GPU 0 has a total capacity of 6
+dt=bfloat16 d=128 causal=0 b=32 s=512 ms=0.883 TF=77.8 maxdiff=0.0020
+dt=bfloat16 d=128 causal=0 b=16 s=1024 ms=1.589 TF=86.5 maxdiff=0.0018
+dt=bfloat16 d=128 causal=0 b=8 s=2048 ms=2.994 TF=91.8 maxdiff=0.0010
+dt=bfloat16 d=128 causal=0 b=4 s=4096 ms=5.835 TF=94.2 maxdiff=0.0006
+dt=bfloat16 d=128 causal=0 b=2 s=8192 ms=11.613 TF=94.7 maxdiff=0.0005
+dt=bfloat16 d=128 causal=0 b=1 s=16384 ms=23.087 TF=95.2 maxdiff=0.0003
+dt=bfloat16 d=128 causal=1 b=32 s=512 ms=0.569 TF=60.4 maxdiff=0.0094
+dt=bfloat16 d=128 causal=1 b=16 s=1024 ms=0.911 TF=75.5 maxdiff=0.0102
+dt=bfloat16 d=128 causal=1 b=8 s=2048 ms=1.621 TF=84.8 maxdiff=0.0084
+dt=bfloat16 d=128 causal=1 b=4 s=4096 ms=3.004 TF=91.5 maxdiff=0.0085
+dt=bfloat16 d=128 causal=1 b=2 s=8192 ms=5.922 TF=92.8 maxdiff=0.0076
+dt=bfloat16 d=128 causal=1 b=1 s=16384 ms=11.622 TF=94.6 maxdiff=0.0079

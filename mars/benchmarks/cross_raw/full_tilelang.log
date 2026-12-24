@@ -1,0 +1,136 @@
+<env-path>:24: UserWarning: Could not find flash_attn package installed. Please try to install flash_attn whl pacakge using pip command and make sure it can be imported properly
+  import torch
+CUTLASS is not installed or found in the expected path
+Composable Kernel is not installed or found in the expected path
+=== impl=tilelang : TileLang flash-attention fwd (example_mha_fwd_bshd, BM=64/BN=32/128thr) ===
+torch 2.13.0+mars3.10.2.6 device Mars GPU
+2026-12-23 02:16:33,158 WARNING:Tunable parameters ['block_M', 'block_N', 'num_stages', 'threads'] already provided during auto-tuning. Skipping compilation and using direct JIT
+[02:16:35] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+[02:16:35] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+<env-path>:6559: UserWarning: 1Torch was not compiled with memory efficient attention. (Triggered internally at /workspace/framework/hcPytorch/aten/src/ATen/native/transformers/cuda/sdp_utils.cpp:1018.)
+  return _scaled_dot_product_attention(query, key, value, attn_mask, dropout_p, is_causal, scale = scale, enable_gqa = enable_gqa)
+2026-12-23 02:16:33  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:131): TileLang begins to compile kernel `main` with `out_idx=[3]`
+2026-12-23 02:16:36  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:139): TileLang completes to compile kernel `main`
+OK d=64 causal=0 b=32 s=512 ms=2.067 TFLOPS=33.2 maxdiff=2.8610e-04
+2026-12-23 02:16:37,629 WARNING:Tunable parameters ['block_M', 'block_N', 'num_stages', 'threads'] already provided during auto-tuning. Skipping compilation and using direct JIT
+[02:16:39] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+[02:16:39] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+2026-12-23 02:16:37  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:131): TileLang begins to compile kernel `main` with `out_idx=[3]`
+2026-12-23 02:16:41  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:139): TileLang completes to compile kernel `main`
+OK d=64 causal=0 b=16 s=1024 ms=5.012 TFLOPS=27.4 maxdiff=2.3919e-04
+2026-12-23 02:16:41,773 WARNING:Tunable parameters ['block_M', 'block_N', 'num_stages', 'threads'] already provided during auto-tuning. Skipping compilation and using direct JIT
+OK d=64 causal=0 b=8 s=2048 ms=11.708 TFLOPS=23.5 maxdiff=1.3098e-04
+2026-12-23 02:16:42,153 WARNING:Tunable parameters ['block_M', 'block_N', 'num_stages', 'threads'] already provided during auto-tuning. Skipping compilation and using direct JIT
+[02:16:44] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+[02:16:44] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+2026-12-23 02:16:42  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:131): TileLang begins to compile kernel `main` with `out_idx=[3]`
+2026-12-23 02:16:45  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:139): TileLang completes to compile kernel `main`
+OK d=64 causal=0 b=4 s=4096 ms=21.028 TFLOPS=26.1 maxdiff=7.4655e-05
+2026-12-23 02:16:46,470 WARNING:Tunable parameters ['block_M', 'block_N', 'num_stages', 'threads'] already provided during auto-tuning. Skipping compilation and using direct JIT
+[02:16:48] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+[02:16:48] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+2026-12-23 02:16:46  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:131): TileLang begins to compile kernel `main` with `out_idx=[3]`
+2026-12-23 02:16:49  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:139): TileLang completes to compile kernel `main`
+OK d=64 causal=0 b=2 s=8192 ms=33.846 TFLOPS=32.5 maxdiff=5.5686e-05
+2026-12-23 02:16:50,849 WARNING:Tunable parameters ['block_M', 'block_N', 'num_stages', 'threads'] already provided during auto-tuning. Skipping compilation and using direct JIT
+[02:16:53] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+[02:16:53] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+2026-12-23 02:16:50  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:131): TileLang begins to compile kernel `main` with `out_idx=[3]`
+2026-12-23 02:16:54  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:139): TileLang completes to compile kernel `main`
+OK d=64 causal=0 b=1 s=16384 ms=61.596 TFLOPS=35.7 maxdiff=4.0866e-05
+2026-12-23 02:16:55,726 WARNING:Tunable parameters ['block_M', 'block_N', 'num_stages', 'threads'] already provided during auto-tuning. Skipping compilation and using direct JIT
+[02:16:58] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+[02:16:58] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+2026-12-23 02:16:55  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:131): TileLang begins to compile kernel `main` with `out_idx=[3]`
+2026-12-23 02:16:59  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:139): TileLang completes to compile kernel `main`
+OK d=64 causal=1 b=32 s=512 ms=2.164 TFLOPS=15.9 maxdiff=1.1833e-03
+2026-12-23 02:17:00,365 WARNING:Tunable parameters ['block_M', 'block_N', 'num_stages', 'threads'] already provided during auto-tuning. Skipping compilation and using direct JIT
+[02:17:02] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+[02:17:02] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+2026-12-23 02:17:00  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:131): TileLang begins to compile kernel `main` with `out_idx=[3]`
+2026-12-23 02:17:04  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:139): TileLang completes to compile kernel `main`
+OK d=64 causal=1 b=16 s=1024 ms=3.175 TFLOPS=21.6 maxdiff=1.1647e-03
+2026-12-23 02:17:04,705 WARNING:Tunable parameters ['block_M', 'block_N', 'num_stages', 'threads'] already provided during auto-tuning. Skipping compilation and using direct JIT
+OK d=64 causal=1 b=8 s=2048 ms=5.799 TFLOPS=23.7 maxdiff=1.1709e-03
+2026-12-23 02:17:04,992 WARNING:Tunable parameters ['block_M', 'block_N', 'num_stages', 'threads'] already provided during auto-tuning. Skipping compilation and using direct JIT
+[02:17:07] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+[02:17:07] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+2026-12-23 02:17:05  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:131): TileLang begins to compile kernel `main` with `out_idx=[3]`
+2026-12-23 02:17:08  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:139): TileLang completes to compile kernel `main`
+OK d=64 causal=1 b=4 s=4096 ms=12.091 TFLOPS=22.7 maxdiff=1.1086e-03
+2026-12-23 02:17:09,701 WARNING:Tunable parameters ['block_M', 'block_N', 'num_stages', 'threads'] already provided during auto-tuning. Skipping compilation and using direct JIT
+[02:17:12] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+[02:17:12] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+2026-12-23 02:17:09  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:131): TileLang begins to compile kernel `main` with `out_idx=[3]`
+2026-12-23 02:17:13  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:139): TileLang completes to compile kernel `main`
+OK d=64 causal=1 b=2 s=8192 ms=23.518 TFLOPS=23.4 maxdiff=1.0817e-03
+2026-12-23 02:17:14,869 WARNING:Tunable parameters ['block_M', 'block_N', 'num_stages', 'threads'] already provided during auto-tuning. Skipping compilation and using direct JIT
+[02:17:17] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+[02:17:17] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+2026-12-23 02:17:14  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:131): TileLang begins to compile kernel `main` with `out_idx=[3]`
+2026-12-23 02:17:18  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:139): TileLang completes to compile kernel `main`
+OK d=64 causal=1 b=1 s=16384 ms=33.704 TFLOPS=32.6 maxdiff=9.9802e-04
+2026-12-23 02:17:20,258 WARNING:Tunable parameters ['block_M', 'block_N', 'num_stages', 'threads'] already provided during auto-tuning. Skipping compilation and using direct JIT
+[02:17:22] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+[02:17:23] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+2026-12-23 02:17:20  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:131): TileLang begins to compile kernel `main` with `out_idx=[3]`
+2026-12-23 02:17:24  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:139): TileLang completes to compile kernel `main`
+OK d=128 causal=0 b=32 s=512 ms=3.411 TFLOPS=20.1 maxdiff=3.5679e-04
+2026-12-23 02:17:24,837 WARNING:Tunable parameters ['block_M', 'block_N', 'num_stages', 'threads'] already provided during auto-tuning. Skipping compilation and using direct JIT
+[02:17:27] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+[02:17:27] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+2026-12-23 02:17:24  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:131): TileLang begins to compile kernel `main` with `out_idx=[3]`
+2026-12-23 02:17:28  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:139): TileLang completes to compile kernel `main`
+OK d=128 causal=0 b=16 s=1024 ms=6.543 TFLOPS=21.0 maxdiff=2.3818e-04
+2026-12-23 02:17:29,538 WARNING:Tunable parameters ['block_M', 'block_N', 'num_stages', 'threads'] already provided during auto-tuning. Skipping compilation and using direct JIT
+OK d=128 causal=0 b=8 s=2048 ms=12.878 TFLOPS=21.3 maxdiff=2.1529e-04
+2026-12-23 02:17:29,886 WARNING:Tunable parameters ['block_M', 'block_N', 'num_stages', 'threads'] already provided during auto-tuning. Skipping compilation and using direct JIT
+[02:17:32] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+[02:17:32] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+2026-12-23 02:17:29  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:131): TileLang begins to compile kernel `main` with `out_idx=[3]`
+2026-12-23 02:17:33  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:139): TileLang completes to compile kernel `main`
+OK d=128 causal=0 b=4 s=4096 ms=25.617 TFLOPS=21.5 maxdiff=9.6619e-05
+2026-12-23 02:17:34,741 WARNING:Tunable parameters ['block_M', 'block_N', 'num_stages', 'threads'] already provided during auto-tuning. Skipping compilation and using direct JIT
+[02:17:37] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+[02:17:37] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+2026-12-23 02:17:34  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:131): TileLang begins to compile kernel `main` with `out_idx=[3]`
+2026-12-23 02:17:38  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:139): TileLang completes to compile kernel `main`
+OK d=128 causal=0 b=2 s=8192 ms=51.749 TFLOPS=21.2 maxdiff=4.8310e-05
+2026-12-23 02:17:40,217 WARNING:Tunable parameters ['block_M', 'block_N', 'num_stages', 'threads'] already provided during auto-tuning. Skipping compilation and using direct JIT
+[02:17:43] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+[02:17:43] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+2026-12-23 02:17:40  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:131): TileLang begins to compile kernel `main` with `out_idx=[3]`
+2026-12-23 02:17:44  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:139): TileLang completes to compile kernel `main`
+OK d=128 causal=0 b=1 s=16384 ms=104.234 TFLOPS=21.1 maxdiff=3.8318e-05
+2026-12-23 02:17:46,369 WARNING:Tunable parameters ['block_M', 'block_N', 'num_stages', 'threads'] already provided during auto-tuning. Skipping compilation and using direct JIT
+[02:17:49] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+[02:17:49] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+2026-12-23 02:17:46  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:131): TileLang begins to compile kernel `main` with `out_idx=[3]`
+2026-12-23 02:17:50  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:139): TileLang completes to compile kernel `main`
+OK d=128 causal=1 b=32 s=512 ms=3.515 TFLOPS=9.8 maxdiff=1.1225e-03
+2026-12-23 02:17:51,486 WARNING:Tunable parameters ['block_M', 'block_N', 'num_stages', 'threads'] already provided during auto-tuning. Skipping compilation and using direct JIT
+[02:17:54] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+[02:17:54] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+2026-12-23 02:17:51  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:131): TileLang begins to compile kernel `main` with `out_idx=[3]`
+2026-12-23 02:17:55  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:139): TileLang completes to compile kernel `main`
+OK d=128 causal=1 b=16 s=1024 ms=5.102 TFLOPS=13.5 maxdiff=1.1377e-03
+2026-12-23 02:17:56,640 WARNING:Tunable parameters ['block_M', 'block_N', 'num_stages', 'threads'] already provided during auto-tuning. Skipping compilation and using direct JIT
+OK d=128 causal=1 b=8 s=2048 ms=8.282 TFLOPS=16.6 maxdiff=1.3750e-03
+2026-12-23 02:17:56,961 WARNING:Tunable parameters ['block_M', 'block_N', 'num_stages', 'threads'] already provided during auto-tuning. Skipping compilation and using direct JIT
+[02:17:59] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+[02:17:59] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+2026-12-23 02:17:57  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:131): TileLang begins to compile kernel `main` with `out_idx=[3]`
+2026-12-23 02:18:01  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:139): TileLang completes to compile kernel `main`
+OK d=128 causal=1 b=4 s=4096 ms=14.545 TFLOPS=18.9 maxdiff=1.0638e-03
+2026-12-23 02:18:02,554 WARNING:Tunable parameters ['block_M', 'block_N', 'num_stages', 'threads'] already provided during auto-tuning. Skipping compilation and using direct JIT
+[02:18:05] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+[02:18:05] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+2026-12-23 02:18:02  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:131): TileLang begins to compile kernel `main` with `out_idx=[3]`
+2026-12-23 02:18:06  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:139): TileLang completes to compile kernel `main`
+OK d=128 causal=1 b=2 s=8192 ms=27.395 TFLOPS=20.1 maxdiff=9.7513e-04
+2026-12-23 02:18:07,910 WARNING:Tunable parameters ['block_M', 'block_N', 'num_stages', 'threads'] already provided during auto-tuning. Skipping compilation and using direct JIT
+[02:18:10] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+[02:18:10] <env-path>:85: Warning: T.vectorized loop over `local_id` with extent 4 is lowered as a serial loop because TileLang could not find a valid vectorization plan. Scalar accumulator updates inside the loop are a common cause; move reductions to T.unroll or T.serial if this is intended.
+2026-12-23 02:18:07  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:131): TileLang begins to compile kernel `main` with `out_idx=[3]`
+2026-12-23 02:18:12  [TileLang:tilelang.jit.kernel:INFO] (kernel.py:139): TileLang completes to compile kernel `main`
+OK d=128 causal=1 b=1 s=16384 ms=53.306 TFLOPS=20.6 maxdiff=1.2388e-03
