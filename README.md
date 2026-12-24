@@ -1,5 +1,7 @@
 # flash-attn-3-mars
 
+[中文版](README_CN.md)
+
 ## 1. Overview
 
 `flash_attn_3` is the source implementation of the FlashAttention-3 public API on the Mars HTHPCC (hpcc) stack. It is backed by the HCFLASH native attention kernel library (`libhcFlashAttn.so`, an official HTHPCC SDK component with native Mars GPU kernels and a torch-independent `extern "C"` API), reached through a pure-Python `ctypes` binding with no compiled extension of its own. It preserves the upstream signatures and behavior contracts, adds native backward and `flash_attn_combine` support, and does not bundle or depend on any vendor prebuilt binary.

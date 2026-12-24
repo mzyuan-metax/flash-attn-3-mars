@@ -264,7 +264,8 @@ flash-attn-3-mars/
   flash_attn_interface.py               # 顶层 shim
   tests/                                # 源测试脚本（fa3_e2e / fa3_backward / fa3_error_parity）
   setup.py                              # 纯 Python wheel（版本线可 env 覆盖）
-  README.md                             # 英文主入口（十节规范，编译/验证/运行只留代码块）
+  README.md                             # 英文主入口（## 1. 上方放 [中文版](README_CN.md)）
+  README_CN.md                          # 中文十节版（顶部放 [English](README.md)）
   LICENSE / AGENTS.md
   mars/                                 # 移植新增统一目录（规范 §6A 17 条）
     README.md                           # mars 目录说明 + 维护技能 + 分工
@@ -288,3 +289,14 @@ flash-attn-3-mars/
 > 迁移/调优历史与技能反哺去向见 `mars/docs/PORT-HISTORY.md`；已知问题见 `mars/docs/KNOWN-ISSUES.md`。
 
 无 CI 配置、无构建脚本依赖（纯 Python wheel，任何能跑 pip 的环境可构建）。
+### 审计与 runner 复现记录（AGENTS.md 承载，不写入 README）
+
+| 日期 | 场景 | 结论 | 说明与处理 |
+|---|---|---|---|
+| 2026-12-24 | 推送前全树审计（`audit.sh` 含 README_CN.md） | PASS | 禁串/CI/运维/X 型号/README GPU 与 SDK 版本号检查均通过 |
+| 2026-12-24 | 中英双版 README 整理 | 完成 | `README.md`（英文默认，`## 1.` 上方 `[中文版](README_CN.md)`）+ `README_CN.md`（顶部 `[English](README.md)`），两版十节同口径 |
+
+- **Runner 真机复现记录（2026-12-24，Mars GPU，venv-fa3-hcflash）**：
+  - `PYTHONPATH=<repo> python mars/tests/fa3_e2e.py`：rc=0，`32 checks, 0 FAIL / ALL PASS`；
+  - `PYTHONPATH=<repo> python mars/tests/fa3_backward.py`：rc=0，`32 pass, 0 fail`；
+  - `fa3_error_parity.py` 为双环境捕获对比脚本（单独跑时捕获本包异常清单），README §6 给出与另两条一起运行的方式。

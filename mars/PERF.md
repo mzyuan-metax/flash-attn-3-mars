@@ -48,3 +48,16 @@
 - **dense/varlen 的 `num_splits` 是调度 no-op**（C API 内部恒 1）；kvcache 路径的 split-KV 已实装且无 trap。
 - **GQA/MQA 反向显存峰值略高**：C API 按 `h_q` 头写出 dk/dv，需后端 group-reduce 到 `h_k`。
 - 自编译 FA3（v3.0.0 线）在 S512 小序列较 FA2 直调偏低（Python 适配层包装开销，如 D64 c0 71.9 vs 95.7）。
+
+
+## 6. SDK 自带算子库基线与「基线不是上限」评估（2026-12-24 增补）
+
+- **SDK 基线**：本包主线内核即 SDK 自带 **HCFLASH** 原生算子库（`libhcFlashAttn.so`），故 HCFLASH C API 裸调用本身即第一参照基线；
+  本包 ctypes 适配层的额外开销为 Python 包装 + LSE 布局转换/GQA 反传 group-reduce，前向 dense 主路径开销在微秒级。
+  外部平台原生基线对比：厂商 FA3 原生二进制均值 78.3 vs 本包 96.8（1.31×）；厂商 FA2 原生 wheel 均值 100.7。
+- **基线不是上限——剩余空间评估结论**：
+  - 本包前向主要受限于 HCFLASH 内核内部策略（dense/varlen `num_splits` 被强制为 1、d=64 小序列 HCFLASH 自身档位偏弱）；
+  - **可继续优化的空间**：① d=64 小/中序列按形状在后端选择自编译 FA2 内核（d=64 FA2 路线实测均值 ~91 vs HCFLASH 83.9）——
+    即做**按形状双后端路由表**（d=64 S 小时走自编译 FA2，其余走 HCFLASH），预期可把 d=64 均值从 83.9 提升到 ~90；
+    ② Python 包装开销精简（减少重复 dtype/stride 检查与 contiguity 判断）；③ 推进上游 `torch.compile` 友好化。
+  - 回退条件：路由表按 env 开关控制，出问题可一键回到纯 HCFLASH 后端（当前行为）。

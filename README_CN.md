@@ -1,0 +1,161 @@
+# flash-attn-3-mars
+
+[English](README.md)
+
+## 1. 概述
+
+`flash_attn_3` 是 FlashAttention-3 公共 API 在 Mars HTHPCC（hpcc）栈上的源码实现：计算后端为 HTHPCC SDK 正式组件 HCFLASH 原生注意力内核库（`libhcFlashAttn.so`，原生 Mars GPU 内核、torch 无关 `extern "C"` API），通过纯 Python `ctypes` 绑定调用，自身无编译扩展。保持上游签名与行为契约，新增原生反向与 `flash_attn_combine` 支持，不打包也不依赖任何厂商预编译二进制。
+
+> 上游 API 设计参考：[Dao-AILab/flash-attention](https://github.com/Dao-AILab/flash-attention)（BSD-3-Clause）。
+
+### 版本
+
+| 分支 / tag | 版本 | 状态 | 特性要点 |
+|---|---|---|---|
+| `main`（tag `v3.1.0`） | 3.1.0 | 支持（当前主线） | HCFLASH 原生内核后端 + `flash_attn_combine` + 反向（超集） |
+| tag `v3.0.0-hcflash` | 3.0.0 | 支持（历史线） | HCFLASH 原生内核后端（无 combine） |
+| tag `v3.0.0` | 3.0.0 | 存档 | 历史线：FA3 API 适配层路由到 FlashAttention-2 内核（用于自编译内核后端） |
+
+> 发布标识（含 SDK 版本）见 [AGENTS.md](AGENTS.md) 与 tags；本节只记上游版本，README 不含 SDK 版本号。
+
+## 2. 特性
+
+**支持**：
+- 全部 6 个公共函数签名、关键字、默认值与文档字符串对齐参照契约；按参数形态路由到 HCFLASH C API（`mha_fwd`、`mha_varlen_fwd`、`mha_fwd_kvcache`）。
+- dense 与 varlen 前向：MQA/GQA、causal（底右对齐）、sliding window、softcap（tanh-cap 语义）、`return_attn_probs` → `(out, lse)`、qkvpacked（5d 与 4d GQA-packed）、varlen `seqused_k` 与 `cu_seqlens_q != cu_seqlens_k`。
+- `flash_attn_with_kvcache`：paged KV（`page_table`）、`cache_batch_idx`、interleaved/non-interleaved rotary、k/v 原地追加进 cache、**split-KV（`num_splits` 1..128 或 0 启发式，返回真实 fp32 accumulators）**、`return_softmax_lse` 4 元组。
+- **反向传播**（dense / varlen / qkvpacked，fp16/bf16，causal、GQA、softcap、deterministic），通过 `mha_bwd` / `mha_varlen_bwd`——超出厂商参照构建（此平台 forward-only）。
+- `flash_attn_combine`（`out_partial` / `lse_partial` 归并，纯 torch 实现，上游语义）——同为超集。
+- 不支持输入的报错契约对齐（fp8 门控、`qv` 门控、rotary 无 k/v、cache_seqlens dtype、未支持入口的 `NotImplementedError` 文案）；调度提示参数（`attention_chunk`、dense/varlen `num_splits`、`pack_gqa`、`sm_margin`、`scheduler_metadata`）接受并忽略。
+
+**不支持 / 已知限制**（完整清单与原因：[api-coverage.md](mars/reports/api-coverage.md)、[ops-coverage.md](mars/reports/ops-coverage.md)）：
+- 全架构不支持 fp8 输入（HCFLASH 内核仅支持 fp16/bf16）；不支持 fp32 注意力。
+- 不支持 `qv`（≠512 拒绝，==512 未实现）、varlen `seqused_q`、`with_kvcache` 的 varlen-decode 参数（`cu_seqlens_q`/`cu_seqlens_k_new`/`rotary_seqlens`）、`cache_leftpad`（C API 死参数，显式拒绝）与 `get_scheduler_metadata`（C API 无入口）。
+- head_dim：前向 ≤512、反向 ≤256，须为 8 的倍数（内部向上对齐 32）。
+- dense/varlen 的 `num_splits` 为调度 no-op（C API 内部恒为 1；kvcache 的 `num_splits` 有效）。
+
+## 3. 功能
+
+核心能力：
+- 通过 FA3 公共 API 提供训练（前向+反向）与推理（kvcache decode / paged KV / split-KV）注意力。
+- 面向为 `flash_attn_3` 编写的调用方即插即用，后端无法满足的参数给出明确报错。
+- 纯 Python `py3-none-any` wheel；内核在运行时由 SDK 的 HCFLASH 库提供（`ctypes` 懒加载）。
+- 另提供自编译内核后端：tag `v3.0.0`（FA3 API 适配层跑在自编译 FlashAttention-2 内核上，零厂商二进制）。
+
+**测试覆盖**（只列本项目涉及的类别；逐项数据见 [AGENTS.md](AGENTS.md) §4–§5 与 [ops/REPORT.md](mars/ops/REPORT.md)）：
+
+| 覆盖类别 | 覆盖率 | 清单 |
+|---|---|---|
+| 函数 API | 5/6（83%） | [api-coverage.md](mars/reports/api-coverage.md) |
+| 算子 | 20/27（74%） | [ops-coverage.md](mars/reports/ops-coverage.md) |
+
+回归套件：e2e `32/32 PASS`、backward `32/32 PASS`、`flash_attn_combine` 与手工参考对拍 max|diff| `0.0`。
+
+**性能 — FlashAttention-3 对比**（Mars GPU，fp16，上游口径：head_dim 64/128、hidden=2048、seqlen 512–16384、batch=16384/seqlen、causal 开/关共 24 形状点；预热 3 次 + 10 次取中位）：
+
+对比对象：
+- **FA3-Mars（本仓）**：当前 `main`（`v3.1.0`），本包 FA3 公共 API + SDK HCFLASH 原生内核。
+- **FA3 原生（厂商二进制）**：厂商预编译 `flash_attn_3_cuda` 二进制（仅作参照基线，非本仓依赖）。
+- **FA3 API（FA2 路由，自编译）**：本包 FA3 公共 API 适配层跑在自编译 FlashAttention-2 内核上（tag `v3.0.0` 线）。
+- **FA2 原生**：厂商预编译 FlashAttention-2 wheel（外部参照基线）。
+
+| 实现 | 峰值 TFLOPS | 24 点均值 TFLOPS | d=64 均值 | d=128 均值 |
+|---|---|---|---|---|
+| **FA3-Mars（本仓）** | **136.9** | **96.8** | 83.9 | **109.7** |
+| FA3 API（FA2 路由，自编译） | 135.9 | **100.3** | 90.7 | **110.0** |
+| FA2 原生（厂商 wheel，参照） | 136.5 | **100.7** | 91.5 | **110.0** |
+| FA3 原生（厂商二进制） | 131.5 | 78.3 | 60.5 | 96.1 |
+
+结论要点：
+1. **两条 FA3 路线均胜过厂商 FA3 原生二进制**：本仓 FA3-Mars 均值是厂商原生的 **1.31×**（峰值 136.9 vs 131.5）；自编译 FA3 API（FA2 路由）均值是其 **1.38×**。
+2. **d=128 是 FA3-Mars 的优势区间**：均值 **109.7 TFLOPS** 对厂商二进制 **96.1**（+14%），causal 优势更大（S1024：75.4 vs 49.4；S16384：135.9 vs 111.1）；d=64 小序列则是 FA2 路由/原生更快（均值 ~91 vs 83.9）。
+3. **完全自编译选项**：`FA3 API（FA2 路由，自编译）`（tag `v3.0.0`）用本仓 FA3 Python API 跑在自编译 FA2 内核上（零厂商二进制），性能接近 FA2 原生（均值 **1.38×** 于厂商 FA3 二进制），但该线为 forward-only；当前 `main` 在 HCFLASH 之上额外提供真实反向与 `flash_attn_combine`。
+
+完整 24 点表与数据：[FA3_FAMILY_COMPARISON.md](mars/reports/FA3_FAMILY_COMPARISON.md)；版本演进对照：[VERSIONS_PERFORMANCE.md](mars/reports/VERSIONS_PERFORMANCE.md)。
+
+![FA3 家族前向速度 vs 序列长度](mars/reports/charts/fa3_family_vs_seqlen.svg)
+
+![FA3 家族峰值与均值](mars/reports/charts/fa3_family_peak_mean.svg)
+
+## 4. 提示词
+
+复制以下提示词给 AI agent（完整版与约束：[mars/PROMPT.md](mars/PROMPT.md)）：
+
+```text
+在 Mars HTHPCC 真机上安装并验证 flash-attn-3-mars。按序执行、每步报告结果、失败即止：
+1. 检测环境：Mars GPU 空闲（ht-smi），HTHPCC SDK 带 HCFLASH（ls /opt/hpcc/lib/libhcFlashAttn.so），Python 环境为 Mars 构建的 torch（python -c "import torch; print(torch.cuda.is_available())"）。
+2. 下载源码：git clone https://github.com/mzyuan-metax/flash-attn-3-mars.git && cd flash-attn-3-mars
+3. 构建纯 Python wheel：python -m pip wheel . --no-index --no-deps --no-build-isolation -w dist/（缺依赖时运行 bash mars/scripts/install_deps.sh）。
+4. 安装：python -m pip install --no-index dist/flash_attn_3-*.whl
+5. 验证与 Demo（LD_LIBRARY_PATH 需包含 /opt/hpcc/ompi/lib:/opt/hpcc/lib64:/opt/hpcc/lib）：
+   python mars/tests/fa3_e2e.py（预期 32/32 PASS）、
+   python mars/tests/fa3_backward.py（预期 32/32 PASS）、
+   python mars/samples/dense-fwd-bwd/run.py（预期 PASS）。
+```
+
+## 5. 编译
+
+```bash
+bash mars/scripts/install_deps.sh
+python -m pip wheel . --no-index --no-deps --no-build-isolation -w dist/
+python -m pip install --no-index dist/flash_attn_3-*.whl
+```
+
+> 纯 Python 构建（无需编译器）。详细步骤、环境桥接与版本覆盖：[mars/QUICK_START.md](mars/QUICK_START.md)；依赖：[mars/requirements.txt](mars/requirements.txt)。
+
+## 6. 验证
+
+```bash
+export LD_LIBRARY_PATH=/opt/hpcc/ompi/lib:/opt/hpcc/lib64:/opt/hpcc/lib:$LD_LIBRARY_PATH
+python mars/tests/fa3_e2e.py
+python mars/tests/fa3_backward.py
+python mars/tests/fa3_error_parity.py
+python mars/samples/dense-fwd-bwd/run.py
+```
+
+> 测试条件与逐项数据：[AGENTS.md](AGENTS.md) §4、[mars/QUICK_START.md](mars/QUICK_START.md) 与 [mars/reports/](mars/reports/)。
+
+## 7. 运行（Demo）
+
+```bash
+python mars/samples/dense-fwd-bwd/run.py
+# 或内联快速检查：
+python - <<'EOF'
+import torch
+from flash_attn_3 import flash_attn_func
+q = torch.randn(1, 128, 8, 64, dtype=torch.float16, device="cuda")
+k = torch.randn(1, 128, 8, 64, dtype=torch.float16, device="cuda")
+v = torch.randn(1, 128, 8, 64, dtype=torch.float16, device="cuda")
+out, lse = flash_attn_func(q, k, v, causal=True, return_attn_probs=True)
+print(out.shape, lse.shape)   # torch.Size([1, 128, 8, 64]) torch.Size([1, 8, 128])
+EOF
+```
+
+> Demo 案例：[mars/samples/README.md](mars/samples/README.md)；FA3 家族基准脚本：`python mars/benchmarks/bench_fa3_family.py --impl fa3_mars --out out.jsonl`（见 [mars/QUICK_START.md](mars/QUICK_START.md)）。
+
+## 8. Requirements
+
+**硬件**：Mars GPU（需 HTHPCC SDK 的 HCFLASH 组件）。
+
+**软件门槛**：`HTHPCC SDK ≥ 3.10.2.6`（最低版本约束；确切构建版本见 [AGENTS.md](AGENTS.md)）；Linux；Python ≥ 3.8。
+
+**关键依赖**（精确版本见 [mars/requirements.txt](mars/requirements.txt)；安装脚本 `mars/scripts/install_deps.sh`）：
+
+| 依赖 | 版本 | 说明 |
+|---|---|---|
+| torch | 2.13（Mars HTHPCC 构建） | 张量与运行时（`torch.cuda` 映射 `hc_runtime`） |
+| einops | ≥0.7 | 张量重排 |
+| packaging / ninja | — | 打包/构建辅助 |
+| HCFLASH（`libhcFlashAttn.so`） | 随 HTHPCC SDK | 原生注意力内核库（out-of-band SDK 组件，不经 pip） |
+| [flash-attention-mars](https://github.com/mzyuan-metax/flash-attention-mars) | 2.6.3 | 相关仓库：FA2 内核（`v3.0.0` 自编译 API 线的内核后端） |
+
+## 9. Release 情况
+
+以 `v3.0.0`、`v3.0.0-hcflash`、`v3.1.0` tag 发布，各附一个预编译纯 Python wheel：见 [Releases](../../releases) 页。版本性能对照：[mars/reports/VERSIONS_PERFORMANCE.md](mars/reports/VERSIONS_PERFORMANCE.md)。
+许可与引用：[LICENSE](LICENSE)（BSD-3-Clause）。公共 API 设计基于 FlashAttention-3（Copyright (c) 2023, Tri Dao）；如用于研究请引用原始 FlashAttention 工作。
+
+## Disclaimer / 免责声明
+
+本仓库代码基于上游开源项目适配修改，仅供研究测试使用。运行产生的任何系统异常、GPU 硬件损坏、数据丢失等风险，均由使用者自行承担，仓库维护者不承担相关责任。使用即表示同意本声明。联系邮箱：labelnet@foxmail.com。
+
+The code in this repository is adapted from upstream open-source projects for research and testing only. Users shall bear all risks including system exceptions, GPU hardware damage, data loss, etc. The maintainers are not liable for any damages. By using this code, you agree to this disclaimer. Contact: labelnet@foxmail.com.
