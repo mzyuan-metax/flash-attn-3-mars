@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="720" viewBox="0 0 1300 720">
+<rect width="1300" height="720" fill="#fff"/>
+<text x="650.0" y="26" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="17" font-weight="bold">Peaks and mean — 5 implementations on Mars GPU (fp16, 24 shapes)</text>
+<rect x="100" y="60" width="14" height="14" fill="#d62728"/>
+<text x="120" y="71" font-family="Helvetica,Arial,sans-serif" font-size="12">FA2-Mars (tuned)</text>
+<rect x="257.6" y="60" width="14" height="14" fill="#1f77b4"/>
+<text x="277.6" y="71" font-family="Helvetica,Arial,sans-serif" font-size="12">Torch native SDPA</text>
+<rect x="421.8" y="60" width="14" height="14" fill="#2ca02c"/>
+<text x="441.8" y="71" font-family="Helvetica,Arial,sans-serif" font-size="12">FA3-Mars (HCFLASH)</text>
+<rect x="592.6" y="60" width="14" height="14" fill="#ff7f0e"/>
+<text x="612.6" y="71" font-family="Helvetica,Arial,sans-serif" font-size="12">FA3 vendor binary</text>
+<rect x="756.8" y="60" width="14" height="14" fill="#9467bd"/>
+<text x="776.8" y="71" font-family="Helvetica,Arial,sans-serif" font-size="12">Self-built FA3 (our kernels)</text>
+<line x1="90" y1="660.0" x2="1270" y2="660.0" stroke="#e5e5e5"/>
+<text x="84" y="664.0" text-anchor="end" font-family="Helvetica,Arial,sans-serif" font-size="10">0</text>
+<line x1="90" y1="591.2" x2="1270" y2="591.2" stroke="#e5e5e5"/>
+<text x="84" y="595.2" text-anchor="end" font-family="Helvetica,Arial,sans-serif" font-size="10">20</text>
+<line x1="90" y1="522.5" x2="1270" y2="522.5" stroke="#e5e5e5"/>
+<text x="84" y="526.5" text-anchor="end" font-family="Helvetica,Arial,sans-serif" font-size="10">40</text>
+<line x1="90" y1="453.8" x2="1270" y2="453.8" stroke="#e5e5e5"/>
+<text x="84" y="457.8" text-anchor="end" font-family="Helvetica,Arial,sans-serif" font-size="10">60</text>
+<line x1="90" y1="385.0" x2="1270" y2="385.0" stroke="#e5e5e5"/>
+<text x="84" y="389.0" text-anchor="end" font-family="Helvetica,Arial,sans-serif" font-size="10">80</text>
+<line x1="90" y1="316.2" x2="1270" y2="316.2" stroke="#e5e5e5"/>
+<text x="84" y="320.2" text-anchor="end" font-family="Helvetica,Arial,sans-serif" font-size="10">100</text>
+<line x1="90" y1="247.5" x2="1270" y2="247.5" stroke="#e5e5e5"/>
+<text x="84" y="251.5" text-anchor="end" font-family="Helvetica,Arial,sans-serif" font-size="10">120</text>
+<line x1="90" y1="178.8" x2="1270" y2="178.8" stroke="#e5e5e5"/>
+<text x="84" y="182.8" text-anchor="end" font-family="Helvetica,Arial,sans-serif" font-size="10">140</text>
+<line x1="90" y1="110.0" x2="1270" y2="110.0" stroke="#e5e5e5"/>
+<text x="84" y="114.0" text-anchor="end" font-family="Helvetica,Arial,sans-serif" font-size="10">160</text>
+<rect x="168.1" y="188.9" width="71.1" height="471.1" fill="#d62728"/>
+<text x="203.7" y="184.9" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="10">137.1</text>
+<rect x="254.9" y="188.2" width="71.1" height="471.8" fill="#1f77b4"/>
+<text x="290.4" y="184.2" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="10">137.2</text>
+<rect x="341.6" y="175.0" width="71.1" height="485.0" fill="#2ca02c"/>
+<text x="377.2" y="171.0" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="10">141.1</text>
+<rect x="428.4" y="208.1" width="71.1" height="451.9" fill="#ff7f0e"/>
+<text x="464.0" y="204.1" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="10">131.5</text>
+<rect x="515.1" y="185.4" width="71.1" height="474.6" fill="#9467bd"/>
+<text x="550.7" y="181.4" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="10">138.1</text>
+<text x="385.0" y="678" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="12" font-weight="bold">peak TFLOPS</text>
+<rect x="758.1" y="302.5" width="71.1" height="357.5" fill="#d62728"/>
+<text x="793.7" y="298.5" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="10">104.0</text>
+<rect x="844.9" y="313.3" width="71.1" height="346.7" fill="#1f77b4"/>
+<text x="880.4" y="309.3" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="10">100.8</text>
+<rect x="931.6" y="315.1" width="71.1" height="344.9" fill="#2ca02c"/>
+<text x="967.2" y="311.1" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="10">100.3</text>
+<rect x="1018.4" y="389.4" width="71.1" height="270.6" fill="#ff7f0e"/>
+<text x="1054.0" y="385.4" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="10">78.7</text>
+<rect x="1105.1" y="313.3" width="71.1" height="346.7" fill="#9467bd"/>
+<text x="1140.7" y="309.3" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="10">100.9</text>
+<text x="975.0" y="678" text-anchor="middle" font-family="Helvetica,Arial,sans-serif" font-size="12" font-weight="bold">mean TFLOPS</text>
+</svg>

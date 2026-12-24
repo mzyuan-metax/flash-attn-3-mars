@@ -85,11 +85,11 @@
 
 全网格数据：[mars/reports/PERFORMANCE.md](mars/reports/PERFORMANCE.md) ·
 [mars/reports/VERSIONS_PERFORMANCE.md](mars/reports/VERSIONS_PERFORMANCE.md)。
-更多图表：[四实现速度 vs 序列长度](mars/reports/charts/attn_4way_vs_seqlen.svg) ·
-[四实现峰值/均值](mars/reports/charts/attn_4way_peak_mean.svg) ·
+更多图表：[五实现速度 vs 序列长度](mars/reports/charts/attn_5way_vs_seqlen.svg) ·
+[五实现峰值/均值](mars/reports/charts/attn_5way_peak_mean.svg) ·
 [前向速度 vs 序列长度](mars/reports/charts/attn_forward_vs_seqlen.svg) ·
 [FA3 版本对比](mars/reports/charts/fa3_versions_comparison.svg)。
-四实现对比报告：[FA2_FA3_4WAY_REPORT.md](mars/reports/FA2_FA3_4WAY_REPORT.md)。
+五实现对比报告：[FA2_FA3_5WAY_REPORT.md](mars/reports/FA2_FA3_5WAY_REPORT.md)。
 
 FA4：上游 CuTeDSL 实现仅面向 Hopper/Blackwell，Mars GPU 无可运行形态；**但 Mars 已在
 `mars-hctlass-dsl` 的 `fa4/` 子包中给出 FA4 公共 API 的独立 Mars kernel 实现**
