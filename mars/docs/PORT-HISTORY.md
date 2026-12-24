@@ -30,4 +30,5 @@
 | ① 项目技能 | `mars-hpcc-flash-attn-3` | HCFLASH 代际（v3.0.0-hcflash/v3.1.0）现状：ctypes 直绑 libhcFlashAttn、反向与 combine 超集、kvcache split-KV 无 trap 而 FA2 splitkv 有 ATU trap、d=128 峰值 145.2、相对厂商二进制 1.36× | 2026-12-24 |
 | ② Mars 平台技能 | `mars-hpcc-gpu-specs` / `mars-hpcc-dev-libraries` | HCFLASH C API（torch 无关 `extern "C"`）可直接 ctypes 直绑；kvcache split-KV 正常（1..128）与 FA2 splitkv kernel 的 ATU trap 形成平台对照 | 2026-12-24 |
 
-> 注：本会话沙箱对 `~/.dsh/skills/` 与资产库为只读；技能更新草稿已存维护工作区 `skill-feedback/`，待有写权限时同步登记。
+> 注：技能反哺已完成双写落地——项目技能 `mars-hpcc-flash-attn-3` 与平台技能 `mars-hpcc-gpu-specs`、`mars-hpcc-dev-libraries`
+> 均已更新至权威资产库 `mars-hpcc-agents` 与本地 `~/.dsh/skills/`，并登记 `skills/CHANGELOG.md`（资产库提交 `6a52c09`、`637f7f6`）。
