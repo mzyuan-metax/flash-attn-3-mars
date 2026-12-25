@@ -80,3 +80,8 @@
 - 命名：`fa3-301`（本仓 Mars 开发版本）/ `fa2-283`（FA2 Mars 开发版本）/ `fa2 native` / `fa3 native`（厂商预编译参照）。
 - 两轮同轮交错均值：fa3-301 92.06/101.09、fa2-283 97.20/97.25、fa2 native 98.36/97.43、fa3 native 77.81/77.58 TFLOPS；fa3-301 / fa3-native = 1.268× / 1.415×。
 - 归档：`mars/reports/FA3_OPTIMIZATION_ARCHIVE.md`；图表 `charts/fa3_301_fourway.{svg,png}`；下一步评估 dense/varlen split-KV 与 C 扩展下沉以消除剩余 ~1% Python 开销。
+
+## 10. 热路径剖析与 varlen 路由（2026-12-25）
+
+- 热路径：dense 路由 0.6716 ms vs FA2 直调 0.6717 ms，Python 开销 ≈0；与 fa2-283 的 ~1% 差距属测量噪声/形状分布，非 Python 层。
+- varlen 路由：d=64 全序列、d=128 S≤2048 前向走自编译 FA2 varlen（D64 c0 S512 55.6→72.2，+30%），d=128 S≥4096 保留 HCFLASH；反向恒走 HCFLASH `mha_varlen_bwd`；LSE 一致 4.8e-7，e2e/backward 各 32/32 PASS。

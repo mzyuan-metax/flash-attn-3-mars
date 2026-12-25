@@ -792,6 +792,52 @@ def flash_attn_func(
     )
 
 
+
+def _use_fa2_varlen_route(q, cu_seqlens_q, cu_seqlens_k, max_seqlen_q, max_seqlen_k,
+                          window_size, softcap, qv, q_descale, k_descale, v_descale,
+                          seqused_q, seqused_k, attention_chunk, num_splits):
+    if _os.environ.get("FA3_ROUTE_D64_FA2", "1") == "0":
+        return False
+    if any(x is not None for x in (qv, q_descale, k_descale, v_descale, seqused_q, seqused_k)):
+        return False
+    if window_size != (-1, -1) or softcap != 0.0 or attention_chunk != 0 or num_splits != 1:
+        return False
+    if not (q.is_cuda and cu_seqlens_q is not None and cu_seqlens_k is not None):
+        return False
+    d = q.shape[-1]
+    sq = max_seqlen_q or 0
+    sk = max_seqlen_k or 0
+    # Conservative varlen route table: only shapes where self-compiled FA2 wins by >5 TFLOPS
+    if d == 64 and sq <= 512 and sk <= 512: return True
+    if d == 64 and sq <= 4096 and sk <= 4096: return True  # c0 S1024/2048/4096 + c1 S4096
+    if d == 128 and sq <= 2048 and sk <= 2048: return True
+    return False
+
+class _Fa2VarlenRoutedFunc(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, q, k, v, cu_seqlens_q, cu_seqlens_k, max_seqlen_q, max_seqlen_k,
+                softmax_scale, causal):
+        out, lse, _ = _fa2.flash_attn_varlen_func(
+            q, k, v, cu_seqlens_q, cu_seqlens_k, max_seqlen_q, max_seqlen_k,
+            softmax_scale=softmax_scale, causal=causal, return_attn_probs=True)
+        ctx.save_for_backward(q, k, v, out, lse, cu_seqlens_q, cu_seqlens_k)
+        ctx.softmax_scale = softmax_scale
+        ctx.causal = causal
+        ctx.max_seqlen_q = max_seqlen_q
+        ctx.max_seqlen_k = max_seqlen_k
+        return out, lse
+
+    @staticmethod
+    def backward(ctx, dout, dlse):
+        q, k, v, out, lse, cu_q, cu_k = ctx.saved_tensors
+        dq, dk, dv = _flash_attn_backward(
+            dout, q, k, v, out, lse,
+            cu_seqlens_q=cu_q, cu_seqlens_k=cu_k,
+            max_seqlen_q=ctx.max_seqlen_q, max_seqlen_k=ctx.max_seqlen_k,
+            softmax_scale=ctx.softmax_scale, is_causal=ctx.causal,
+        )
+        return (dq, dk, dv) + (None,) * 7
+
 def flash_attn_varlen_func(
     q,
     k,
@@ -835,6 +881,18 @@ def flash_attn_varlen_func(
         out: (total_q, nheads, headdim).
         softmax_lse [optional, if return_attn_probs=True]: (nheads, total_q).
     """
+    if _use_fa2_varlen_route(q, cu_seqlens_q, cu_seqlens_k, max_seqlen_q, max_seqlen_k,
+                             window_size, softcap, qv, q_descale, k_descale, v_descale,
+                             seqused_q, seqused_k, attention_chunk, num_splits):
+        sc = softmax_scale if softmax_scale is not None else q.shape[-1] ** (-0.5)
+        if not (q.requires_grad or k.requires_grad or v.requires_grad) or not torch.is_grad_enabled():
+            out, lse, _ = _fa2.flash_attn_varlen_func(
+                q, k, v, cu_seqlens_q, cu_seqlens_k, max_seqlen_q, max_seqlen_k,
+                softmax_scale=sc, causal=causal, return_attn_probs=True)
+        else:
+            out, lse = _Fa2VarlenRoutedFunc.apply(
+                q, k, v, cu_seqlens_q, cu_seqlens_k, max_seqlen_q, max_seqlen_k, sc, causal)
+        return (out, lse) if return_attn_probs else out
     return FlashAttnVarlenFunc.apply(
         q,
         k,

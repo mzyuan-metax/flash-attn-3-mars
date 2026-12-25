@@ -320,3 +320,8 @@ flash-attn-3-mars/
 - 命名口径：`fa3-301` = 本仓 Mars 开发版本；`fa2-283` = FA2 Mars 开发版本；`fa2 native` / `fa3 native` = 厂商预编译二进制。
 - 归档报告 `mars/reports/FA3_OPTIMIZATION_ARCHIVE.md`；四方图表 `mars/reports/charts/fa3_301_fourway.{svg,png}`；两轮同轮交错原始数据 `mars/benchmarks/f4_r{1,2}_*.jsonl`。
 - 结论：`fa3-301` 相对 `fa3 native` 1.268× / 1.415×，与 `fa2-283` / `fa2 native` 同水平；`fa3 native` 无 host tuning 层、d=64 严重回退，为四方最弱。
+
+### 热路径剖析与 varlen 路由（2026-12-25）
+
+- 热路径实测：dense 路由快路径 0.6716 ms vs FA2 直调 0.6717 ms，route check 0.0016 ms → Python 开销已消除。
+- `flash_attn_varlen_func` 增加保守路由（d=64 全序列、d=128 S≤2048 → 自编译 FA2 varlen 前向；d=128 S≥4096 → HCFLASH；反向恒走 HCFLASH `mha_varlen_bwd`），LSE 布局一致（4.8e-7），e2e 32/32 + backward 32/32 PASS；`FA3_ROUTE_D64_FA2=0` 同时回退。详见 `FA3_OPTIMIZATION_ARCHIVE.md` §6。

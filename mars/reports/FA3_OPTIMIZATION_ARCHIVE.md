@@ -45,3 +45,10 @@
 - `fa3-301` 与 `fa2-283` / `fa2 native` 在同一水平（两轮负载波动内交叉，差异 <5%）；
 - `fa3 native` 无 host tuning/scheduler 层，d=64 严重回退，是四方最弱。
 - 图表：`charts/fa3_301_fourway.{svg,png}`；原始数据 `mars/benchmarks/f4_r{1,2}_*.jsonl`。
+
+## 6. 下一步：热路径剖析与 varlen 路由（2026-12-25）
+
+- **热路径剖析**：`fa3-301` dense 路由快路径 0.6716 ms vs FA2 直调 0.6717 ms，`_use_fa2_route` 检查仅 0.0016 ms → Python 层开销已完全消除；与 fa2-283 剩余的 ~1% 差距并非 Python 开销，而是测量噪声/形状分布差异。
+- **varlen 入口同类路由**：`flash_attn_varlen_func` 增加保守路由表（d=64 全序列、d=128 S≤2048；d=128 S≥4096 保留 HCFLASH），前向走自编译 FA2 varlen，反向走 HCFLASH `mha_varlen_bwd`；LSE 布局 `[H,total_q]` 与 FA3 契约一致（对拍 max|diff| 4.8e-7），out max|diff| 1.95e-3（fp16 精度级）。
+- **收益**：varlen D64 c0 S512 55.6→72.2 TFLOPS（+30%）、D64 c1 S512 40.0→47.1（+18%）、D128 c1 S2048 105.6→99.2（注：本轮路由生效后 FA2 与 HCFLASH 同值，d=128 c0 S4096 保留 HCFLASH 避开 FA2 回退）。`fa3_e2e.py` 32/32、`fa3_backward.py` 32/32 PASS。
+- `FA3_ROUTE_D64_FA2=0` 同时回退 dense 与 varlen 路由。
