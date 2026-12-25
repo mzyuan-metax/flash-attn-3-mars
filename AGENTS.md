@@ -300,6 +300,10 @@ flash-attn-3-mars/
   - `PYTHONPATH=<repo> python mars/tests/fa3_e2e.py`：rc=0，`32 checks, 0 FAIL / ALL PASS`；
   - `PYTHONPATH=<repo> python mars/tests/fa3_backward.py`：rc=0，`32 pass, 0 fail`；
   - `fa3_error_parity.py` 为双环境捕获对比脚本（单独跑时捕获本包异常清单），README §6 给出与另两条一起运行的方式。
+- **一键 runner（2026-12-25 新增，§5A runner 可复现门禁）**：`bash mars/tests/run_all.sh`
+  （GPU1 + flock 排队 + PYTHONPATH=<repo> 测仓库树 + HCFLASH 运行时库路径 + 仓库结构自检 +
+  测毕 ht-smi 复核）；真机终验 **ALL PASS**（venv-fa3-310，fa3 3.1.0 + fa2 2.6.3 底座）：
+  e2e `32 checks, 0 FAIL` + backward `32 pass, 0 fail` + parity rc=0。
 
 ### 双后端形状路由（2026-12-25）
 
