@@ -674,6 +674,10 @@ def flash_attn_qkvpacked_func(
 # (forward) while keeping HCFLASH for backward (superset contract).
 # Set FA3_ROUTE_D64_FA2=0 to force pure HCFLASH everywhere.
 import os as _os
+try:
+    import flash_attn as _fa2
+except ImportError:
+    _fa2 = None
 
 def _use_fa2_route(q, k, v, causal, window_size, softcap, qv,
                    q_descale, k_descale, v_descale, attention_chunk, num_splits):
@@ -683,16 +687,23 @@ def _use_fa2_route(q, k, v, causal, window_size, softcap, qv,
         return False
     if window_size != (-1, -1) or softcap != 0.0 or attention_chunk != 0 or num_splits != 1:
         return False
-    if q.shape[-1] != 64 or k.shape[-1] != 64 or v.shape[-1] != 64:
-        return False
     if not (q.is_cuda and k.is_cuda and v.is_cuda):
         return False
-    return q.shape[1] <= 4096
+    d = q.shape[-1]
+    seqlen = q.shape[1]
+    # Per-shape route table (Mars GPU sweep, fp16, 24 shapes):
+    #   d=64: FA2 kernel wins across all sequence lengths (up to +25 TFLOPS)
+    #   d=128, S<=4096: FA2 kernel wins (up to +25 TFLOPS, esp. causal S1024)
+    #   d=128, S>=8192: HCFLASH wins (+1..2 TFLOPS)
+    if d == 64:
+        return True
+    if d == 128 and seqlen <= 4096:
+        return True
+    return False
 
 class _Fa2RoutedFunc(torch.autograd.Function):
     @staticmethod
     def forward(ctx, q, k, v, softmax_scale, causal):
-        import flash_attn as _fa2
         out, lse, _ = _fa2.flash_attn_func(q, k, v, softmax_scale=softmax_scale,
                                                causal=causal, return_attn_probs=True)
         ctx.save_for_backward(q, k, v, out, lse)
@@ -756,7 +767,6 @@ def flash_attn_func(
                       q_descale, k_descale, v_descale, attention_chunk, num_splits):
         sc = softmax_scale if softmax_scale is not None else q.shape[-1] ** (-0.5)
         if not (q.requires_grad or k.requires_grad or v.requires_grad) or not torch.is_grad_enabled():
-            import flash_attn as _fa2
             out, lse, _ = _fa2.flash_attn_func(q, k, v, softmax_scale=sc,
                                                  causal=causal, return_attn_probs=True)
         else:

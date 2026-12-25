@@ -305,3 +305,12 @@ flash-attn-3-mars/
 
 - `flash_attn_3/flash_attn_interface.py` 中 `flash_attn_func` 对 d=64、S≤4096 的 dense 常规形状（无 window/softcap/qv/descale/extra splits）路由到自编译 FA2 内核前向（`_Fa2RoutedFunc` autograd 包装），反向走本包 HCFLASH `mha_bwd`；env `FA3_ROUTE_D64_FA2=0` 可一键回退纯 HCFLASH。
 - 同轮交错 A/B 两轮：d=64 均值 77.46→86.57（+16.8%）、84.22→93.02（+17.3%），整体 1.122× / 1.044×；`fa3_e2e.py` 32/32、`fa3_backward.py` 32/32 PASS。原始数据 `mars/benchmarks/fa3_ab_{pure,dual}{1,2}.jsonl`。
+
+### 按形状路由表 + 三方对比结论（2026-12-25 最终）
+
+- 路由表（dense 常规形状）：`d=64` 全序列、`d=128 and S<=4096` → 自编译 FA2 内核前向；`d=128 S>=8192` 及其他 → HCFLASH；反向恒走 HCFLASH。模块级缓存 `_fa2` 避免每次调用 import 查找；`FA3_ROUTE_D64_FA2=0` 回退纯 HCFLASH。
+- 最终两轮同轮交错三方 A/B（FA3 本仓 / FA2-283 调优 / FA2 原生，24 形状 fp16）：
+  - 轮1：101.16 / 102.01 / 99.08 TFLOPS（fa3/283=0.989×、fa3/native=1.044×）；
+  - 轮2：96.88 / 97.36 / 94.20 TFLOPS（fa3/283=0.998×、fa3/native=1.056×）；
+  - 结论：FA3 与调优 FA2 主线基本持平（~1% 内），稳定领先 FA2 原生约 5%；e2e 32/32 + backward 32/32 PASS。
+  - 原始数据：`mars/benchmarks/f3fin_r{1,2}_*.jsonl`。
