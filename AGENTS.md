@@ -300,3 +300,8 @@ flash-attn-3-mars/
   - `PYTHONPATH=<repo> python mars/tests/fa3_e2e.py`：rc=0，`32 checks, 0 FAIL / ALL PASS`；
   - `PYTHONPATH=<repo> python mars/tests/fa3_backward.py`：rc=0，`32 pass, 0 fail`；
   - `fa3_error_parity.py` 为双环境捕获对比脚本（单独跑时捕获本包异常清单），README §6 给出与另两条一起运行的方式。
+
+### 双后端形状路由（2026-12-25）
+
+- `flash_attn_3/flash_attn_interface.py` 中 `flash_attn_func` 对 d=64、S≤4096 的 dense 常规形状（无 window/softcap/qv/descale/extra splits）路由到自编译 FA2 内核前向（`_Fa2RoutedFunc` autograd 包装），反向走本包 HCFLASH `mha_bwd`；env `FA3_ROUTE_D64_FA2=0` 可一键回退纯 HCFLASH。
+- 同轮交错 A/B 两轮：d=64 均值 77.46→86.57（+16.8%）、84.22→93.02（+17.3%），整体 1.122× / 1.044×；`fa3_e2e.py` 32/32、`fa3_backward.py` 32/32 PASS。原始数据 `mars/benchmarks/fa3_ab_{pure,dual}{1,2}.jsonl`。

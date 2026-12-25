@@ -61,3 +61,10 @@
     即做**按形状双后端路由表**（d=64 S 小时走自编译 FA2，其余走 HCFLASH），预期可把 d=64 均值从 83.9 提升到 ~90；
     ② Python 包装开销精简（减少重复 dtype/stride 检查与 contiguity 判断）；③ 推进上游 `torch.compile` 友好化。
   - 回退条件：路由表按 env 开关控制，出问题可一键回到纯 HCFLASH 后端（当前行为）。
+
+## 7. 双后端形状路由优化（2026-12-25）
+
+- 平台特性：SDK HCFLASH 的 d=64 短/中序列内核档位偏弱（S512 52.0 vs 自编译 FA2 73.5）；本仓自持两套内核后端（HCFLASH + 自编译 FA2），按形状路由无需厂商二进制。
+- 优化项：`flash_attn_func` 路由 d=64、S≤4096 dense 常规形状到自编译 FA2 前向，反向保留 HCFLASH（超集契约不变）；env `FA3_ROUTE_D64_FA2=0` 回退。
+- 同轮交错 A/B 收益：d=64 均值 **+16.8% / +17.3%**（两轮），整体 **1.122× / 1.044×**；e2e 32/32 + backward 32/32 PASS。
+- 基线不是上限：d=128 仍由 HCFLASH 负责（峰值 136.9）；后续可继续评估 d=64 causal 长序列按形状表和 dense/varlen split-KV 落地空间。

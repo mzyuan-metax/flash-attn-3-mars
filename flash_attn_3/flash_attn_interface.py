@@ -667,6 +667,48 @@ def flash_attn_qkvpacked_func(
     )
 
 
+
+# ---- shape-based dual-backend routing (self-compiled FA2 kernel on d<=64) ----
+# HCFLASH's d=64 short/medium sequence kernels are slower than our self-compiled
+# FlashAttention-2 kernels on Mars GPU. Route those shapes to the FA2 kernel
+# (forward) while keeping HCFLASH for backward (superset contract).
+# Set FA3_ROUTE_D64_FA2=0 to force pure HCFLASH everywhere.
+import os as _os
+
+def _use_fa2_route(q, k, v, causal, window_size, softcap, qv,
+                   q_descale, k_descale, v_descale, attention_chunk, num_splits):
+    if _os.environ.get("FA3_ROUTE_D64_FA2", "1") == "0":
+        return False
+    if any(x is not None for x in (qv, q_descale, k_descale, v_descale)):
+        return False
+    if window_size != (-1, -1) or softcap != 0.0 or attention_chunk != 0 or num_splits != 1:
+        return False
+    if q.shape[-1] != 64 or k.shape[-1] != 64 or v.shape[-1] != 64:
+        return False
+    if not (q.is_cuda and k.is_cuda and v.is_cuda):
+        return False
+    return q.shape[1] <= 4096
+
+class _Fa2RoutedFunc(torch.autograd.Function):
+    @staticmethod
+    def forward(ctx, q, k, v, softmax_scale, causal):
+        import flash_attn as _fa2
+        out, lse, _ = _fa2.flash_attn_func(q, k, v, softmax_scale=softmax_scale,
+                                               causal=causal, return_attn_probs=True)
+        ctx.save_for_backward(q, k, v, out, lse)
+        ctx.softmax_scale = softmax_scale
+        ctx.causal = causal
+        return out, lse
+
+    @staticmethod
+    def backward(ctx, dout, dlse):
+        q, k, v, out, lse = ctx.saved_tensors
+        dq, dk, dv = _flash_attn_backward(
+            dout, q, k, v, out, lse,
+            softmax_scale=ctx.softmax_scale, is_causal=ctx.causal,
+        )
+        return dq, dk, dv, None, None
+
 def flash_attn_func(
     q,
     k,
@@ -710,6 +752,17 @@ def flash_attn_func(
         out: (batch_size, seqlen, nheads, headdim).
         softmax_lse [optional, if return_attn_probs=True]: (batch_size, nheads, seqlen).
     """
+    if _use_fa2_route(q, k, v, causal, window_size, softcap, qv,
+                      q_descale, k_descale, v_descale, attention_chunk, num_splits):
+        sc = softmax_scale if softmax_scale is not None else q.shape[-1] ** (-0.5)
+        if not (q.requires_grad or k.requires_grad or v.requires_grad) or not torch.is_grad_enabled():
+            import flash_attn as _fa2
+            out, lse, _ = _fa2.flash_attn_func(q, k, v, softmax_scale=sc,
+                                                 causal=causal, return_attn_probs=True)
+        else:
+            out, lse = _Fa2RoutedFunc.apply(q, k, v, sc, causal)
+        # FA2 lse is [B, H, S] (matches FA3 dense return_attn_probs contract)
+        return (out, lse) if return_attn_probs else out
     return FlashAttnFunc.apply(
         q,
         k,
