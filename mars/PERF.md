@@ -74,3 +74,9 @@
 - 路由表扩展：d=64 全序列 + d=128 S≤4096 走自编译 FA2 前向（d=128 causal S1024 从 75→101 TFLOPS），d=128 S≥8192 保留 HCFLASH；反向恒走 HCFLASH；`_fa2` 模块级缓存，`FA3_ROUTE_D64_FA2=0` 回退。
 - 最终同轮交错三方 A/B（两轮）：FA3 本仓 101.16 / 96.88，FA2-283 102.01 / 97.36，FA2 原生 99.08 / 94.20 TFLOPS；FA3/283 = 0.989× / 0.998×（基本持平），FA3/native = 1.044× / 1.056×（+5%）。
 - 基线不是上限：剩余 ~1–2% 差距来自 Python ctypes/参数构造开销，后续可考虑把路由表与参数打包下沉到 C 扩展；特性面（原生反向、combine、kvcache split-KV）仍为超集。
+
+## 9. 归档与四方对比（2026-12-25）
+
+- 命名：`fa3-301`（本仓 Mars 开发版本）/ `fa2-283`（FA2 Mars 开发版本）/ `fa2 native` / `fa3 native`（厂商预编译参照）。
+- 两轮同轮交错均值：fa3-301 92.06/101.09、fa2-283 97.20/97.25、fa2 native 98.36/97.43、fa3 native 77.81/77.58 TFLOPS；fa3-301 / fa3-native = 1.268× / 1.415×。
+- 归档：`mars/reports/FA3_OPTIMIZATION_ARCHIVE.md`；图表 `charts/fa3_301_fourway.{svg,png}`；下一步评估 dense/varlen split-KV 与 C 扩展下沉以消除剩余 ~1% Python 开销。

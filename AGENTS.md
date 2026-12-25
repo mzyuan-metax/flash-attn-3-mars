@@ -314,3 +314,9 @@ flash-attn-3-mars/
   - 轮2：96.88 / 97.36 / 94.20 TFLOPS（fa3/283=0.998×、fa3/native=1.056×）；
   - 结论：FA3 与调优 FA2 主线基本持平（~1% 内），稳定领先 FA2 原生约 5%；e2e 32/32 + backward 32/32 PASS。
   - 原始数据：`mars/benchmarks/f3fin_r{1,2}_*.jsonl`。
+
+### 归档与四方对比（2026-12-25）
+
+- 命名口径：`fa3-301` = 本仓 Mars 开发版本；`fa2-283` = FA2 Mars 开发版本；`fa2 native` / `fa3 native` = 厂商预编译二进制。
+- 归档报告 `mars/reports/FA3_OPTIMIZATION_ARCHIVE.md`；四方图表 `mars/reports/charts/fa3_301_fourway.{svg,png}`；两轮同轮交错原始数据 `mars/benchmarks/f4_r{1,2}_*.jsonl`。
+- 结论：`fa3-301` 相对 `fa3 native` 1.268× / 1.415×，与 `fa2-283` / `fa2 native` 同水平；`fa3 native` 无 host tuning 层、d=64 严重回退，为四方最弱。

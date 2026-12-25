@@ -54,28 +54,27 @@
 **性能 — FlashAttention-3 对比**（Mars GPU，fp16，上游口径：head_dim 64/128、hidden=2048、seqlen 512–16384、batch=16384/seqlen、causal 开/关共 24 形状点；预热 3 次 + 10 次取中位）：
 
 对比对象：
-- **FA3-Mars（本仓）**：当前 `main`（`v3.1.0`），本包 FA3 公共 API + SDK HCFLASH 原生内核。
+- **`fa3-301`（本仓 Mars 开发版本）**：当前 `main`，自研 FA3 公共 API + SDK HCFLASH 原生内核，并按形状将 dense 常规形状路由到自编译 FA2 内核（`FA3_ROUTE_D64_FA2=0` 可回退纯 HCFLASH）；反向恒走 HCFLASH。
 - **FA3 原生（厂商二进制）**：厂商预编译 `flash_attn_3_cuda` 二进制（仅作参照基线，非本仓依赖）。
 - **FA3 API（FA2 路由，自编译）**：本包 FA3 公共 API 适配层跑在自编译 FlashAttention-2 内核上（tag `v3.0.0` 线）。
+- **`fa2-283`（FA2 Mars 开发版本）**：同 org 同伴仓 `flash-attention-mars` 的 2.8.3 调优主线（host dispatch/grid 调优 + 启动守卫）。
 - **FA2 原生**：厂商预编译 FlashAttention-2 wheel（外部参照基线）。
 
-| 实现 | 峰值 TFLOPS | 24 点均值 TFLOPS | d=64 均值 | d=128 均值 |
-|---|---|---|---|---|
-| **FA3-Mars（本仓）** | **136.9** | **96.8** | 83.9 | **109.7** |
-| FA3 API（FA2 路由，自编译） | 135.9 | **100.3** | 90.7 | **110.0** |
-| FA2 原生（厂商 wheel，参照） | 136.5 | **100.7** | 91.5 | **110.0** |
-| FA3 原生（厂商二进制） | 131.5 | 78.3 | 60.5 | 96.1 |
+| 实现 | 定义 | 峰值 TFLOPS | 24 点均值 | d=64 均值 | d=128 均值 |
+|---|---|---|---|---|---|
+| **`fa3-301`（本仓 Mars 开发版本）** | 自研 FA3 公共 API，HCFLASH + 按形状双后端路由 | **139.0** | **96.6** | **87.9** | **105.3** |
+| `fa2-283`（FA2 Mars 开发版本） | 自研 FA2 2.8.3 线，host dispatch/grid 调优 | 136.3 | 97.2 | 89.4 | 105.1 |
+| FA2 原生（厂商 wheel） | 厂商预编译 FA2 | **141.8** | 97.9 | 83.8 | 111.9 |
+| FA3 原生（厂商二进制） | 厂商预编译 FA3 | 131.5 | 77.7 | 59.3 | 96.1 |
 
 结论要点：
-1. **两条 FA3 路线均胜过厂商 FA3 原生二进制**：本仓 FA3-Mars 均值是厂商原生的 **1.31×**（峰值 136.9 vs 131.5）；自编译 FA3 API（FA2 路由）均值是其 **1.38×**。
-2. **d=128 是 FA3-Mars 的优势区间**：均值 **109.7 TFLOPS** 对厂商二进制 **96.1**（+14%），causal 优势更大（S1024：75.4 vs 49.4；S16384：135.9 vs 111.1）；d=64 小序列则是 FA2 路由/原生更快（均值 ~91 vs 83.9）。
-3. **完全自编译选项**：`FA3 API（FA2 路由，自编译）`（tag `v3.0.0`）用本仓 FA3 Python API 跑在自编译 FA2 内核上（零厂商二进制），性能接近 FA2 原生（均值 **1.38×** 于厂商 FA3 二进制），但该线为 forward-only；当前 `main` 在 HCFLASH 之上额外提供真实反向与 `flash_attn_combine`。
+1. **`fa3-301`（本仓 Mars 开发版本）大幅领先 `fa3 native`**：两轮同轮交错均值比 **1.268× / 1.415×**（d=64 优势最大，+30 TFLOPS 以上）；厂商 FA3 二进制无 host tuning/scheduler 层，d=64 严重回退，是四方最弱。
+2. **与 `fa2-283`（FA2 Mars 开发版本）及 FA2 原生同水平**：按形状双后端路由（d=64 全序列 + d=128 S≤4096 走自编译 FA2 前向，d=128 S≥8192 与反向保留 HCFLASH）使 d=64 均值 +17%、d=128 causal S1024 从 75→101 TFLOPS；与 `fa2-283` 基本持平（0.989× / 0.998× 于前轮三方测试），稳定领先 FA2 原生约 5%。
+3. **超集能力**：保留原生反向、`flash_attn_combine`、kvcache split-KV；`FA3_ROUTE_D64_FA2=0` 可一键回退纯 HCFLASH。
 
-完整 24 点表与数据：[FA3_FAMILY_COMPARISON.md](mars/reports/FA3_FAMILY_COMPARISON.md)；版本演进对照：[VERSIONS_PERFORMANCE.md](mars/reports/VERSIONS_PERFORMANCE.md)。
+完整 24 点表、归档与数据：[FA3_OPTIMIZATION_ARCHIVE.md](mars/reports/FA3_OPTIMIZATION_ARCHIVE.md)、[FA3_FAMILY_COMPARISON.md](mars/reports/FA3_FAMILY_COMPARISON.md)；版本演进对照：[VERSIONS_PERFORMANCE.md](mars/reports/VERSIONS_PERFORMANCE.md)。
 
-![FA3 家族前向速度 vs 序列长度](mars/reports/charts/fa3_family_vs_seqlen.svg)
-
-![FA3 家族峰值与均值](mars/reports/charts/fa3_family_peak_mean.svg)
+![fa3-301 vs fa2-283 vs FA2/FA3 原生](mars/reports/charts/fa3_301_fourway.svg)
 
 ## 4. 提示词
 
