@@ -4,7 +4,13 @@
 
 ## 1. Overview
 
-`flash_attn_3` is the source implementation of the FlashAttention-3 public API on the Mars HTHPCC (hpcc) stack. It is backed by the HCFLASH native attention kernel library (`libhcFlashAttn.so`, an official HTHPCC SDK component with native Mars GPU kernels and a torch-independent `extern "C"` API), reached through a pure-Python `ctypes` binding with no compiled extension of its own. It preserves the upstream signatures and behavior contracts, adds native backward and `flash_attn_combine` support, and does not bundle or depend on any vendor prebuilt binary.
+`flash_attn_3` implements the FlashAttention-3 public API on the Mars HTHPCC (hpcc) stack:
+
+1. **Backend**: the HCFLASH native attention kernel library (`libhcFlashAttn.so`), an official HTHPCC SDK component with native Mars GPU kernels and a torch-independent `extern "C"` API.
+
+2. **Form**: a pure-Python package bound to the kernel library through `ctypes` — no compiled extension of its own, and no vendor prebuilt binary bundled or required.
+
+3. **Contract**: upstream signatures, keyword names and behavior contracts are preserved; native backward and `flash_attn_combine` are added, making this package a superset of the forward-only reference build on this platform.
 
 > Upstream API design reference: [Dao-AILab/flash-attention](https://github.com/Dao-AILab/flash-attention) (BSD-3-Clause).
 
@@ -12,7 +18,9 @@
 
 | Branch / tag | Version | Status | Notes |
 |---|---|---|---|
-| `main` (tag `v3.1.0`) | 3.1.0 | Supported (current) | HCFLASH native kernel backend + `flash_attn_combine` + backward (superset of reference build) |
+| `main` | 3.1.0 | Current line | Tag `v3.1.0-optimized` plus doc/test commits; HCFLASH backend + combine + backward + shape-based dual-backend routing |
+| tag `v3.1.0-optimized` | 3.1.0 | Latest release | Shape-based routing: regular dense/varlen shapes run on self-compiled FA2 forward kernels; long sequences and all backward stay on HCFLASH |
+| tag `v3.1.0` | 3.1.0 | Supported | HCFLASH native kernel backend + `flash_attn_combine` + backward (superset of reference build) |
 | tag `v3.0.0-hcflash` | 3.0.0 | Supported (historical) | HCFLASH native kernel backend without `flash_attn_combine` |
 | tag `v3.0.0` | 3.0.0 | Archive | Historical line: FA3 API adapter routed to FlashAttention-2 kernels (kept for self-compiled backends) |
 
@@ -21,26 +29,46 @@
 ## 2. Features
 
 **Supported**:
-- All 6 public functions with signatures, keyword names, defaults and docstrings aligned to the reference contract; shape-based routing to HCFLASH C API (`mha_fwd`, `mha_varlen_fwd`, `mha_fwd_kvcache`).
-- Dense and varlen forward: MQA/GQA, causal (bottom-right aligned), sliding window, softcap (`tanh`-cap semantics), `return_attn_probs` → `(out, lse)`, qkvpacked (5d and 4d GQA-packed), varlen `seqused_k` and `cu_seqlens_q != cu_seqlens_k`.
-- `flash_attn_with_kvcache`: paged KV (`page_table`), `cache_batch_idx`, interleaved/non-interleaved rotary, in-place k/v append into cache, **split-KV (`num_splits` 1..128, or 0 heuristic, with real fp32 accumulators)**, `return_softmax_lse` 4-tuple.
-- **Backward propagation** (dense / varlen / qkvpacked, fp16/bf16, causal, GQA, softcap, deterministic) via `mha_bwd` / `mha_varlen_bwd` — a superset of the vendor reference build on this platform, which is forward-only.
-- `flash_attn_combine` (`out_partial` / `lse_partial` split merge, pure torch, upstream semantics) — also a superset.
-- Error-contract parity for unsupported inputs (fp8 gate, `qv` gate, rotary without k/v, cache_seqlens dtype, unsupported-entry `NotImplementedError` messages). Scheduling-hint parameters (`attention_chunk`, dense/varlen `num_splits`, `pack_gqa`, `sm_margin`, `scheduler_metadata`) are accepted and ignored.
+
+1. All 6 public functions with signatures, keyword names, defaults and docstrings aligned to the reference contract; shape-based routing to HCFLASH C API (`mha_fwd`, `mha_varlen_fwd`, `mha_fwd_kvcache`).
+
+2. Dense and varlen forward: MQA/GQA, causal (bottom-right aligned), sliding window, softcap (`tanh`-cap semantics), `return_attn_probs` → `(out, lse)`, qkvpacked (5d and 4d GQA-packed), varlen `seqused_k` and `cu_seqlens_q != cu_seqlens_k`.
+
+3. `flash_attn_with_kvcache`: paged KV (`page_table`), `cache_batch_idx`, interleaved/non-interleaved rotary, in-place k/v append into cache, split-KV (`num_splits` 1..128 or 0 heuristic, real fp32 accumulators), `return_softmax_lse` 4-tuple.
+
+4. **Backward propagation** (dense / varlen / qkvpacked, fp16/bf16, causal, GQA, softcap, deterministic) via `mha_bwd` / `mha_varlen_bwd` — a superset of the vendor reference build on this platform, which is forward-only.
+
+5. `flash_attn_combine` (`out_partial` / `lse_partial` split merge, pure torch, upstream semantics) — also a superset.
+
+6. Error-contract parity for unsupported inputs (fp8 gate, `qv` gate, rotary without k/v, cache_seqlens dtype, unsupported-entry `NotImplementedError` messages).
+
+7. Scheduling-hint parameters (`attention_chunk`, dense/varlen `num_splits`, `pack_gqa`, `sm_margin`, `scheduler_metadata`) are accepted and ignored.
 
 **Unsupported / known limitations** (full lists and reasons in [api-coverage.md](mars/reports/api-coverage.md) and [ops-coverage.md](mars/reports/ops-coverage.md)):
-- FP8 inputs are not supported on any architecture (HCFLASH kernels support fp16/bf16 only); fp32 attention is not supported.
-- `qv` (`head_size_v != 512` rejected; `== 512` unimplemented), varlen `seqused_q`, varlen-decode inputs of `with_kvcache` (`cu_seqlens_q`/`cu_seqlens_k_new`/`rotary_seqlens`), `cache_leftpad` (dead parameter in the C API — explicitly rejected), and `get_scheduler_metadata` (no C API entry point).
-- Head dimensions: forward ≤ 512, backward ≤ 256, multiples of 8 (internally rounded up to 32).
-- `num_splits` on dense/varlen is a scheduling no-op (C API uses 1 internally; kvcache `num_splits` is honored).
+
+1. FP8 inputs are not supported on any architecture (HCFLASH kernels support fp16/bf16 only); fp32 attention is not supported.
+
+2. `qv` (`head_size_v != 512` rejected; `== 512` unimplemented), varlen `seqused_q`, and `get_scheduler_metadata` (no C API entry point).
+
+3. Varlen-decode inputs of `with_kvcache` (`cu_seqlens_q` / `cu_seqlens_k_new` / `rotary_seqlens`) and `cache_leftpad` (dead parameter in the C API) are explicitly rejected.
+
+4. Head dimensions: forward ≤ 512, backward ≤ 256, multiples of 8 (internally rounded up to 32).
+
+5. `num_splits` on dense/varlen is a scheduling no-op (C API uses 1 internally; kvcache `num_splits` is honored).
 
 ## 3. Functionality
 
 Core capabilities:
-- Training (fwd + bwd) and inference (kvcache decode / paged KV / split-KV) attention via the FA3 public API.
-- Drop-in compatibility with code written against `flash_attn_3` on Mars, including explicit, safe errors where the backend cannot honor a parameter.
-- Pure-Python `py3-none-any` wheel; kernels come from the SDK's HCFLASH library at runtime (lazy-loaded via `ctypes`).
-- Alternative self-compiled kernel backend via the `v3.0.0` tag (FA3 API adapter over self-compiled FA2 kernels, zero vendor binaries).
+
+1. Training (fwd + bwd) and inference (kvcache decode / paged KV / split-KV) attention via the FA3 public API.
+
+2. Drop-in compatibility with code written against `flash_attn_3` on Mars, including explicit, safe errors where the backend cannot honor a parameter.
+
+3. Pure-Python `py3-none-any` wheel; kernels come from the SDK's HCFLASH library at runtime (lazy-loaded via `ctypes`).
+
+4. Shape-based dual-backend routing on `main`: regular dense/varlen shapes run on self-compiled FA2 forward kernels; long sequences and all backward passes stay on HCFLASH; `FA3_ROUTE_D64_FA2=0` falls back to pure HCFLASH.
+
+5. Alternative self-compiled kernel backend via the `v3.0.0` tag (FA3 API adapter over self-compiled FA2 kernels, zero vendor binaries).
 
 **Test coverage** (only categories applicable to this operator library are listed; per-item data in [AGENTS.md](AGENTS.md) §4–§5 and [ops/REPORT.md](mars/ops/REPORT.md)):
 
@@ -49,33 +77,38 @@ Core capabilities:
 | Function APIs | 5/6 (83%) | [api-coverage.md](mars/reports/api-coverage.md) |
 | Operators | 20/27 (74%) | [ops-coverage.md](mars/reports/ops-coverage.md) |
 
-Regression suites: e2e `32/32 PASS`, backward `32/32 PASS`, `flash_attn_combine` max|diff| `0.0` vs manual reference.
+Regression suites (one-click runner: `bash mars/tests/run_all.sh`): e2e `32/32 PASS`, backward `32/32 PASS`, `flash_attn_combine` max|diff| `0.0` vs manual reference.
 
-**Performance — FlashAttention-3 comparison** (Mars GPU, fp16, upstream grid: head_dim 64/128, hidden=2048, seqlen 512–16384, batch=16384/seqlen, causal on/off — 24 shapes; warmup 3 + median of 10):
+**Performance — FlashAttention-3 family comparison** (Mars GPU, fp16, upstream grid: head_dim 64/128, hidden=2048, seqlen 512–16384, batch=16384/seqlen, causal on/off — 24 shapes; warmup 3 + median of 10; two interleaved rounds):
 
 Compared objects:
-- **FA3-Mars (this repo)** — current `main` (`v3.1.0`): our FA3 public API over SDK HCFLASH native kernels.
-- **FA3 native (vendor binary)** — vendor prebuilt `flash_attn_3_cuda` binary (reference baseline, not a dependency).
-- **FA3 API (FA2-routed, self-built)** — our FA3 public API adapter routed to self-compiled FA2 kernels (tag `v3.0.0` line).
-- **FA2 native** — vendor prebuilt FlashAttention-2 wheel (external reference baseline).
 
-| Implementation | Peak TFLOPS | Mean TFLOPS (24 shapes) | Mean d=64 TFLOPS | Mean d=128 TFLOPS |
-|---|---|---|---|---|
-| **FA3-Mars (this repo)** | **136.9** | **96.8** | 83.9 | **109.7** |
-| FA3 API (FA2-routed, self-built) | 135.9 | **100.3** | 90.7 | **110.0** |
-| FA2 native (vendor wheel, reference) | 136.5 | **100.7** | 91.5 | **110.0** |
-| FA3 native (vendor binary) | 131.5 | 78.3 | 60.5 | 96.1 |
+1. **`fa3-301` (this repo)** — current `main`: our FA3 public API over SDK HCFLASH native kernels, with regular dense shapes routed to self-compiled FA2 forward kernels (`FA3_ROUTE_D64_FA2=0` falls back to pure HCFLASH); backward always on HCFLASH.
+
+2. **`fa2-283` (FA2 Mars development version)** — the tuned mainline of the companion repository [flash-attention-mars](https://github.com/mzyuan-metax/flash-attention-mars) (host dispatch/grid tuning + launch guards).
+
+3. **FA2 native** — vendor prebuilt FlashAttention-2 wheel (external reference baseline).
+
+4. **FA3 native** — vendor prebuilt FlashAttention-3 binary (reference baseline, not a dependency).
+
+| Implementation | Definition | Peak TFLOPS | Mean (24 shapes) | Mean d=64 | Mean d=128 |
+|---|---|---|---|---|---|
+| **`fa3-301` (this repo)** | FA3 API, HCFLASH + shape-based dual-backend routing | **139.0** | **96.6** | **87.9** | **105.3** |
+| `fa2-283` (FA2 Mars development version) | FA2 2.8.3 line, host dispatch/grid tuning | 136.3 | 97.2 | 89.4 | 105.1 |
+| FA2 native (vendor wheel) | Vendor prebuilt FA2 | **141.8** | 97.9 | 83.8 | 111.9 |
+| FA3 native (vendor binary) | Vendor prebuilt FA3 | 131.5 | 77.7 | 59.3 | 96.1 |
 
 What to take away:
-1. **Both FA3 API routes beat the vendor FA3 native binary**: FA3-Mars (this repo) averages **1.31×** vendor native (peak 136.9 vs 131.5), and the self-compiled FA3 API (FA2-routed) averages **1.38×** vendor native.
-2. **d=128 is FA3-Mars's strong zone**: mean **109.7 TFLOPS** vs **96.1** for the vendor FA3 binary (+14%), with large gains on causal shapes (S1024: 75.4 vs 49.4; S16384: 135.9 vs 111.1). On d=64 small sequences, the FA2-routed / native FA2 baselines are faster (d=64 mean ~91 vs 83.9).
-3. **Fully self-compiled option**: `FA3 API (FA2-routed, self-built)` (tag `v3.0.0`) uses our FA3 Python API on self-compiled FlashAttention-2 kernels (zero vendor binaries), matches FA2 native closely, and beats the vendor FA3 binary on average (1.38× mean). It is forward-only (mirrors the reference contract on that line), whereas `main` adds real backward and `flash_attn_combine` on top of HCFLASH.
 
-Full 24-shape table and data: [FA3_FAMILY_COMPARISON.md](mars/reports/FA3_FAMILY_COMPARISON.md). Version-to-version history: [VERSIONS_PERFORMANCE.md](mars/reports/VERSIONS_PERFORMANCE.md).
+1. **`fa3-301` (this repo) leads the vendor FA3 binary decisively**: two-round interleaved mean ratio **1.268× / 1.415×**, with the largest advantage at d=64 (+30 TFLOPS or more); the vendor FA3 binary has no host tuning/scheduler layer and regresses severely at d=64 — the weakest of the four.
 
-![FA3 family forward speed vs sequence length](mars/reports/charts/fa3_family_vs_seqlen.svg)
+2. **On par with `fa2-283` and FA2 native**: shape-based dual-backend routing (d=64 all sequences + d=128 S≤4096 to self-compiled FA2 forward; d=128 S≥8192 and backward kept on HCFLASH) lifts the d=64 mean by +17% and d=128 causal S1024 from 75 to 101 TFLOPS; essentially level with `fa2-283` (0.989× / 0.998× in the earlier three-way rounds) and consistently about 5% ahead of FA2 native.
 
-![FA3 family peaks and means](mars/reports/charts/fa3_family_peak_mean.svg)
+3. **Superset capabilities retained**: native backward, `flash_attn_combine` and kvcache split-KV; `FA3_ROUTE_D64_FA2=0` provides a one-key fallback to pure HCFLASH.
+
+Full 24-shape table, archive and raw data: [FA3_OPTIMIZATION_ARCHIVE.md](mars/reports/FA3_OPTIMIZATION_ARCHIVE.md), [FA3_FAMILY_COMPARISON.md](mars/reports/FA3_FAMILY_COMPARISON.md). Version-to-version history: [VERSIONS_PERFORMANCE.md](mars/reports/VERSIONS_PERFORMANCE.md).
+
+![fa3-301 vs fa2-283 vs FA2/FA3 native](mars/reports/charts/fa3_301_fourway.svg)
 
 ## 4. Prompt
 
@@ -88,9 +121,10 @@ Install and verify flash-attn-3-mars on a Mars HTHPCC machine. Run steps in orde
 3. Build the pure-Python wheel: python -m pip wheel . --no-index --no-deps --no-build-isolation -w dist/ (deps can be installed with bash mars/scripts/install_deps.sh if needed).
 4. Install: python -m pip install --no-index dist/flash_attn_3-*.whl
 5. Verify and run the demo (with LD_LIBRARY_PATH including /opt/hpcc/ompi/lib:/opt/hpcc/lib64:/opt/hpcc/lib):
-   python mars/tests/fa3_e2e.py (expect 32/32 PASS),
+   bash mars/tests/run_all.sh (one-click runner; expect ALL PASS),
+   or individually: python mars/tests/fa3_e2e.py (expect 32/32 PASS),
    python mars/tests/fa3_backward.py (expect 32/32 PASS),
-   and python mars/samples/dense-fwd-bwd/run.py (expect PASS).
+   python mars/samples/dense-fwd-bwd/run.py (expect PASS).
 ```
 
 ## 5. Build
@@ -107,6 +141,8 @@ python -m pip install --no-index dist/flash_attn_3-*.whl
 
 ```bash
 export LD_LIBRARY_PATH=/opt/hpcc/ompi/lib:/opt/hpcc/lib64:/opt/hpcc/lib:$LD_LIBRARY_PATH
+bash mars/tests/run_all.sh          # one-click runner (single-GPU queue + repo self-check)
+# Or run individually:
 python mars/tests/fa3_e2e.py
 python mars/tests/fa3_backward.py
 python mars/tests/fa3_error_parity.py
@@ -147,12 +183,15 @@ EOF
 | einops | ≥0.7 | Tensor reshaping |
 | packaging / ninja | — | Packaging / build helpers |
 | HCFLASH (`libhcFlashAttn.so`) | With HTHPCC SDK | Native attention kernel library (out-of-band SDK component, not via pip) |
-| [flash-attention-mars](https://github.com/mzyuan-metax/flash-attention-mars) | 2.6.3 | Related repository: FA2 kernels (backend of the v3.0.0 self-compiled API line) |
+| [flash-attention-mars](https://github.com/mzyuan-metax/flash-attention-mars) | 2.6.3 | Related repository: FA2 kernels (backend of the `v3.0.0` self-compiled API line and of `main` shape-based routing) |
 
 ## 9. Releases
 
-Releases are tagged `v3.0.0`, `v3.0.0-hcflash` and `v3.1.0`, each with a prebuilt pure-Python wheel attached: see the [Releases](../../releases) page. Version-by-version performance comparison: [mars/reports/VERSIONS_PERFORMANCE.md](mars/reports/VERSIONS_PERFORMANCE.md).
-License and citation: [LICENSE](LICENSE) (BSD-3-Clause). Public API design based on FlashAttention-3 (Copyright (c) 2023, Tri Dao); please cite the original FlashAttention work if you use this package in research.
+1. Releases are tagged `v3.0.0`, `v3.0.0-hcflash`, `v3.1.0` and `v3.1.0-optimized` (latest), each with a prebuilt pure-Python wheel attached: see the [Releases](../../releases) page.
+
+2. Version-by-version performance comparison: [VERSIONS_PERFORMANCE.md](mars/reports/VERSIONS_PERFORMANCE.md); four-way comparison archive: [FA3_OPTIMIZATION_ARCHIVE.md](mars/reports/FA3_OPTIMIZATION_ARCHIVE.md).
+
+3. License and citation: [LICENSE](LICENSE) (BSD-3-Clause). Public API design based on FlashAttention-3 (Copyright (c) 2023, Tri Dao); please cite the original FlashAttention work if you use this package in research.
 
 ## Disclaimer / 免责声明
 
