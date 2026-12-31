@@ -6,7 +6,8 @@
 ## 1. 仓库概述
 
 - **项目**：`flash_attn_3` —— FlashAttention-3 公共 API 的 Mars HTHPCC 栈源码实现。
-- **版本线**：v3.0.0（旧 FA2 路由，保留）/ v3.0.0-hcflash（HCFLASH 后端）/ v3.1.0（+combine）。
+- **版本线**：v3.0.0（旧 FA2 路由，保留）/ v3.0.0-hcflash（HCFLASH 后端）/ v3.1.0（+combine）/
+  v3.1.0-optimized（按形状双后端路由优化迭代，最新 release tag；main=该 tag+文档/测试提交）。
   版本性能对比见 `mars/reports/VERSIONS_PERFORMANCE.md`。
 - **Mars 版本**：`flash-attn-33.1.0-hpcc3.10.2.6`。
 - **定位**：**真实内核实现**。计算后端为 Mars HTHPCC SDK 发行的 **HCFLASH 原生内核库**
@@ -295,6 +296,7 @@ flash-attn-3-mars/
 |---|---|---|---|
 | 2026-12-24 | 推送前全树审计（`audit.sh` 含 README_CN.md） | PASS | 禁串/CI/运维/X 型号/README GPU 与 SDK 版本号检查均通过 |
 | 2026-12-24 | 中英双版 README 整理 | 完成 | `README.md`（英文默认，`## 1.` 上方 `[中文版](README_CN.md)`）+ `README_CN.md`（顶部 `[English](README.md)`），两版十节同口径 |
+| 2026-12-31 | README 对齐（老板对齐令 item 105）：十节+序号化 | 完成 | 双版 §3 统一为最新四方对比口径（fa3-301/fa2-283/FA2 原生/FA3 原生）；版本表与 §9 补 `v3.1.0-optimized`；描述性内容全部序号化、消灭 >450 字大段；audit.sh 全树 AUDIT PASS（禁串/CI/运维/X 型号/README GPU 与 SDK 版本号均无命中） |
 
 - **Runner 真机复现记录（2026-12-24，Mars GPU，venv-fa3-hcflash）**：
   - `PYTHONPATH=<repo> python mars/tests/fa3_e2e.py`：rc=0，`32 checks, 0 FAIL / ALL PASS`；
